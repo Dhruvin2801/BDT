@@ -1,0 +1,4 @@
+KPI,N,value,ci_low,ci_high,note
+"Debtor days, value-weighted",220,56.939138714429106,54.08452116135581,59.43982756095967,bootstrap 95% CI
+"Debtor days, simple mean",220,43.58181818181818,,,median 45
+"Invoice minus dispatch (days), mean",220,0.0,0.0,0.0,ci cols = min/max
