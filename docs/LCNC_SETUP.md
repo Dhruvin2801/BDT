@@ -42,7 +42,7 @@ The "HTTP" action in Power Automate and calling a flow with a custom JSON respon
 7. Test: run spine steps 1–7 without finishing job cards (see below), open app → jobs listed → submit qty → supervisor phone gets Approve → ERPNext job card shows time log.
 8. Export the solution (Solutions → Export → Unmanaged) and commit the zip to `powerplatform/`.
 
-## Steps: Make.com (≈5 min) — scenario already created by Claude
+## Make.com — DONE: scenario 8977153 active, test run succeeded 4 Dec, next run 09:00 IST daily
 1. make.com → Scenarios → **"Shivalik N5 - Owner morning digest (09:00)"** (id 8977153, team "My Team").
 2. Open the HTTP module → header `x-api-key` → replace `PASTE_N1_API_KEY_HERE` with the key. Save.
 3. Check timezone: Profile → Time zone = **Asia/Kolkata** (else 09:00 is UTC).
