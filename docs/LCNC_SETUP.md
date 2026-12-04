@@ -22,7 +22,7 @@ The "HTTP" action in Power Automate and calling a flow with a custom JSON respon
 
 ## Steps: Power Automate + Power Apps (≈60 min)
 1. Go to https://www.microsoft.com/en-us/power-platform/products/power-apps/free → **Existing user? Add a dev environment** → sign in with your NMIMS Microsoft account. If it says your organisation blocks sign-up, use a free Microsoft 365 Developer tenant or a personal outlook.com account on the Developer Plan.
-2. In ERPNext set **Company Email** on your demo Employee (e.g. Nadeem Khan HR-EMP-00005) = the Microsoft email you signed in with.
+2. In ERPNext set **Company Email** on your demo Employee (e.g. Mohan Lal HR-EMP-00005) = the Microsoft email you signed in with.
 3. make.powerapps.com → pick the *Developer* environment → **Solutions → New solution** "Shivalik Mobile".
 4. **PA1 flow**: in the solution, New → Automation → Cloud flow → Instant → trigger **"When Power Apps calls a flow (V2)"**, input text `email`.
    - Action **HTTP**: Method POST, URI `https://shivalik-n8n.onrender.com/webhook/mobile-jobs`, Headers `x-api-key` = key, `Content-Type` = `application/json`, Body `{"email":"@{triggerBody()['text']}"}`.
