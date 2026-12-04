@@ -18,3 +18,4 @@
 - Cancelled demo documents that link to each other cannot be deleted, so reset leaves them cancelled (audit trail). Stock returns exactly to the opening snapshot.
 - Company is GST Unregistered, so invoices carry no GST.
 - Postings use the run date; job-card times are logged sequentially from 09:00.
+| 2026-12-04 | N1 order intake via public webhook (ngrok): wrong key, bad SKU + negative qty, valid order, exact repeat, same ref with changed items, status lookup | 6/6 as designed | 401; 400 with details, nothing created; 202 draft SAL-ORD-2026-00004 "Date suggested"; 200 duplicate with original ref; 409 conflict + comment on the order; status shows no date until owner confirms |

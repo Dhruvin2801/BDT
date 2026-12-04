@@ -1,0 +1,61 @@
+// Telegram bot router: one webhook for every bot update. Identifies the person by Telegram user ID (Employee record),
+// then handles: /start, N1 owner date decisions. (N2 / N3 handlers are added in later sections.)
+const req = $input.first().json;
+if ((req.headers || {})['x-telegram-bot-api-secret-token'] !== $env.TG_WEBHOOK_SECRET) return [{ json: { route: 'ignored-bad-secret' } }];
+const u = req.body || {};
+const cb = u.callback_query;
+const msg = u.message || (cb && cb.message) || {};
+const from = (cb || u.message || {}).from || {};
+const chat = (msg.chat || {}).id || from.id;
+const text = ((u.message || {}).text || '').trim();
+const say = (t, extra = {}) => tg('sendMessage', { chat_id: chat, text: t, ...extra });
+if (cb) await tg('answerCallbackQuery', { callback_query_id: cb.id });
+
+const emp = (await rlist('Employee', [['shivalik_telegram_id', '=', String(from.id)]], ['name', 'employee_name', 'shivalik_bot_role']))[0];
+const role = emp ? emp.shivalik_bot_role : null;
+
+if (text.startsWith('/start') || text === '/whoami') {
+  await say(emp ? `Namaste ${emp.employee_name} 🙏 You are registered as ${role}.`
+    : `Namaste! 🙏 Your Telegram ID is ${from.id}.\nAsk the supervisor to put it in your Employee record in ERPNext (field "Telegram user ID").`);
+  return [{ json: { route: 'start', from: from.id } }];
+}
+if (!emp) { await say('You are not registered yet. Send /start to see your Telegram ID.'); return [{ json: { route: 'unregistered', from: from.id } }]; }
+
+// ---------- N1: owner confirms or changes the delivery date (R1, R5) ----------
+const confirmOrder = async (soName, date, how) => {
+  const d = await rget('Sales Order', soName);
+  if (d.docstatus !== 0) return say(`${soName} is already ${d.shivalik_promise_status || 'submitted'} (${d.delivery_date}).`);
+  d.items.forEach(i => { i.delivery_date = date; });
+  await rupd('Sales Order', soName, { delivery_date: date, items: d.items, shivalik_promise_status: 'Confirmed by owner',
+    shivalik_owner_note: `${how} by ${emp.employee_name} via Telegram on ${new Date().toISOString().slice(0, 16)}.` });
+  await rsubmit('Sales Order', soName);
+  await rcomment('Sales Order', soName, `N1: delivery date ${date} confirmed by ${emp.employee_name} (${how}). Distributor status now shows this date.`);
+  return say(`✅ ${soName} confirmed for ${nice(date)}.\nThe distributor's status link now shows this date.`);
+};
+if (cb && /^n1[cx]\|/.test(cb.data || '')) {
+  if (role !== 'Owner') { await say('Only the owner can confirm delivery dates (R5).'); return [{ json: { route: 'n1-denied' } }]; }
+  const [kind, soName] = cb.data.split('|');
+  const d = await rget('Sales Order', soName);
+  await tg('editMessageReplyMarkup', { chat_id: chat, message_id: msg.message_id, reply_markup: { inline_keyboard: [] } });
+  if (kind === 'n1c') await confirmOrder(soName, d.shivalik_suggested_date, 'Suggested date accepted');
+  else await say(`Reply with:\n/date ${soName} YYYY-MM-DD\n\nThe earliest the material check allows is ${d.shivalik_suggested_date} (R1).`);
+  return [{ json: { route: kind, so: soName } }];
+}
+if (text.startsWith('/date')) {
+  if (role !== 'Owner') { await say('Only the owner can set delivery dates (R5).'); return [{ json: { route: 'n1-denied' } }]; }
+  const [, soName, date] = text.split(/\s+/);
+  if (!soName || !/^\d{4}-\d{2}-\d{2}$/.test(date || '')) { await say('Format: /date SAL-ORD-2026-00001 2026-12-15'); return [{ json: { route: 'n1-format' } }]; }
+  const d = await rget('Sales Order', soName);
+  if (date < d.shivalik_suggested_date) {
+    await say(`❌ ${date} is earlier than the material check allows (${d.shivalik_suggested_date}). Pick that date or later (R1).`);
+    return [{ json: { route: 'n1-too-early' } }];
+  }
+  await confirmOrder(soName, date, 'Date changed');
+  return [{ json: { route: 'n1-date', so: soName, date } }];
+}
+
+// ---------- later sections: N2 supplier decisions, N3 artisan progress, supervisor review ----------
+// @@HANDLERS@@
+
+await say('Commands: /start, /whoami' + (role === 'Owner' ? ', /date <order> <YYYY-MM-DD>' : ''));
+return [{ json: { route: 'help' } }];

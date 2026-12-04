@@ -246,8 +246,27 @@ def opening_stock():
     submit("Stock Reconciliation", doc["name"]); log("Opening Stock", doc["name"] + f" ({len(lines)} lines)", True)
 
 
+def employees():
+    ROLE = {"Owner": "Owner", "Supervisor": "Supervisor", "Accountant (part-time)": "Accountant"}
+    for r in rows("Employees"):
+        eid = r["Emp ID"]
+        if not eid or not str(eid).startswith("E"):
+            continue
+        desig = r["Role"].replace(" (part-time)", "").replace(" (carver)", "")
+        ensure("Designation", desig, {"designation_name": desig})
+        if lst("Employee", [["employee_number", "=", eid]]):
+            log("Employee", eid, False); continue
+        first, _, last = r["Name (fictional)"].partition(" ")
+        insert("Employee", {"employee_number": eid, "first_name": first, "last_name": last, "company": COMPANY,
+                            "gender": "Prefer not to say", "date_of_birth": "1990-01-01", "date_of_joining": "2020-04-01",
+                            "designation": desig, "status": "Active",
+                            "shivalik_bot_role": ROLE.get(r["Role"], "Artisan"),
+                            "bio": f"Workstation: {r['Workstation'] or '-'}; wage category {r['Wage category']}. SYNTHETIC person."})
+        log("Employee", eid, True)
+
+
 SECTIONS = {"basics": basics, "items": items, "parties": parties, "prices": prices,
-            "operations": operations, "boms": boms, "opening_stock": opening_stock}
+            "operations": operations, "boms": boms, "opening_stock": opening_stock, "employees": employees}
 
 if __name__ == "__main__":
     for s in (sys.argv[1:] or SECTIONS):

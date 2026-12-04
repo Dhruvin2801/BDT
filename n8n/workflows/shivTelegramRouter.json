@@ -1,0 +1,57 @@
+{
+ "id": "shivTelegramRouter",
+ "name": "Telegram bot router (owner, supervisor, artisans)",
+ "nodes": [
+  {
+   "id": "242850f8-7770-5a1b-ad35-fa12a9382c79",
+   "name": "Telegram update",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    0
+   ],
+   "webhookId": "9fd23fd7-c6d6-54ba-a523-195db9d3e642",
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "tg",
+    "responseMode": "onReceived",
+    "options": {}
+   }
+  },
+  {
+   "id": "26774920-e42c-538c-a751-ab75ddcab8e5",
+   "name": "Identify person + handle",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    260,
+    0
+   ],
+   "parameters": {
+    "jsCode": "// ---- shared helpers (prepended to every Code node by build_workflows.py) ----\n// Secrets come from n8n environment variables, never from the workflow file.\nconst ERP = $env.ERP_URL, AUTH = $env.ERP_AUTH, TG = $env.TELEGRAM_BOT_TOKEN;\nconst COMPANY = 'Shivalik Woodcraft Works', RM = 'Raw Material - S', FG = 'Finished Goods - S';\nconst H = this.helpers;\nconst erp = (method, path, body, qs) => H.httpRequest({\n  method, url: ERP + path, body, qs, json: true,\n  headers: { Authorization: AUTH, Accept: 'application/json', 'Content-Type': 'application/json' } });\nconst enc = encodeURIComponent;\nconst rget = async (dt, name) => (await erp('GET', `/api/resource/${enc(dt)}/${enc(name)}`)).data;\nconst rlist = async (dt, filters, fields = ['name'], extra = {}) => (await erp('GET', `/api/resource/${enc(dt)}`, undefined,\n  { filters: JSON.stringify(filters || []), fields: JSON.stringify(fields), limit_page_length: 500, ...extra })).data;\nconst rins = async (dt, doc) => (await erp('POST', `/api/resource/${enc(dt)}`, doc)).data;\nconst rupd = async (dt, name, doc) => (await erp('PUT', `/api/resource/${enc(dt)}/${enc(name)}`, doc)).data;\nconst rsubmit = async (dt, name) => (await erp('POST', '/api/method/frappe.client.submit', { doc: await rget(dt, name) })).message;\nconst rcomment = (dt, name, text) => rins('Comment', { comment_type: 'Comment', reference_doctype: dt, reference_name: name, content: text });\nconst tg = (method, body) => H.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${TG}/${method}`, body, json: true });\nconst iso = d => { d = new Date(d); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };\nconst wdAdd = (d, n) => { d = new Date(d); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) n--; } return d; }; // Mon-Sat\nconst nice = d => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });\nconst rs = n => '\u20b9' + Number(n).toLocaleString('en-IN');\nconst chatsFor = async role => {\n  const e = await rlist('Employee', [['shivalik_bot_role', '=', role], ['status', '=', 'Active']], ['employee_name', 'shivalik_telegram_id']);\n  const ids = e.map(x => x.shivalik_telegram_id).filter(Boolean);\n  const fallback = role === 'Owner' ? $env.OWNER_CHAT_ID : role === 'Supervisor' ? $env.SUPERVISOR_CHAT_ID : '';\n  return ids.length ? ids : (fallback ? [fallback] : []);\n};\n// ---- end shared helpers ----\n\n// Telegram bot router: one webhook for every bot update. Identifies the person by Telegram user ID (Employee record),\n// then handles: /start, N1 owner date decisions. (N2 / N3 handlers are added in later sections.)\nconst req = $input.first().json;\nif ((req.headers || {})['x-telegram-bot-api-secret-token'] !== $env.TG_WEBHOOK_SECRET) return [{ json: { route: 'ignored-bad-secret' } }];\nconst u = req.body || {};\nconst cb = u.callback_query;\nconst msg = u.message || (cb && cb.message) || {};\nconst from = (cb || u.message || {}).from || {};\nconst chat = (msg.chat || {}).id || from.id;\nconst text = ((u.message || {}).text || '').trim();\nconst say = (t, extra = {}) => tg('sendMessage', { chat_id: chat, text: t, ...extra });\nif (cb) await tg('answerCallbackQuery', { callback_query_id: cb.id });\n\nconst emp = (await rlist('Employee', [['shivalik_telegram_id', '=', String(from.id)]], ['name', 'employee_name', 'shivalik_bot_role']))[0];\nconst role = emp ? emp.shivalik_bot_role : null;\n\nif (text.startsWith('/start') || text === '/whoami') {\n  await say(emp ? `Namaste ${emp.employee_name} \ud83d\ude4f You are registered as ${role}.`\n    : `Namaste! \ud83d\ude4f Your Telegram ID is ${from.id}.\\nAsk the supervisor to put it in your Employee record in ERPNext (field \"Telegram user ID\").`);\n  return [{ json: { route: 'start', from: from.id } }];\n}\nif (!emp) { await say('You are not registered yet. Send /start to see your Telegram ID.'); return [{ json: { route: 'unregistered', from: from.id } }]; }\n\n// ---------- N1: owner confirms or changes the delivery date (R1, R5) ----------\nconst confirmOrder = async (soName, date, how) => {\n  const d = await rget('Sales Order', soName);\n  if (d.docstatus !== 0) return say(`${soName} is already ${d.shivalik_promise_status || 'submitted'} (${d.delivery_date}).`);\n  d.items.forEach(i => { i.delivery_date = date; });\n  await rupd('Sales Order', soName, { delivery_date: date, items: d.items, shivalik_promise_status: 'Confirmed by owner',\n    shivalik_owner_note: `${how} by ${emp.employee_name} via Telegram on ${new Date().toISOString().slice(0, 16)}.` });\n  await rsubmit('Sales Order', soName);\n  await rcomment('Sales Order', soName, `N1: delivery date ${date} confirmed by ${emp.employee_name} (${how}). Distributor status now shows this date.`);\n  return say(`\u2705 ${soName} confirmed for ${nice(date)}.\\nThe distributor's status link now shows this date.`);\n};\nif (cb && /^n1[cx]\\|/.test(cb.data || '')) {\n  if (role !== 'Owner') { await say('Only the owner can confirm delivery dates (R5).'); return [{ json: { route: 'n1-denied' } }]; }\n  const [kind, soName] = cb.data.split('|');\n  const d = await rget('Sales Order', soName);\n  await tg('editMessageReplyMarkup', { chat_id: chat, message_id: msg.message_id, reply_markup: { inline_keyboard: [] } });\n  if (kind === 'n1c') await confirmOrder(soName, d.shivalik_suggested_date, 'Suggested date accepted');\n  else await say(`Reply with:\\n/date ${soName} YYYY-MM-DD\\n\\nThe earliest the material check allows is ${d.shivalik_suggested_date} (R1).`);\n  return [{ json: { route: kind, so: soName } }];\n}\nif (text.startsWith('/date')) {\n  if (role !== 'Owner') { await say('Only the owner can set delivery dates (R5).'); return [{ json: { route: 'n1-denied' } }]; }\n  const [, soName, date] = text.split(/\\s+/);\n  if (!soName || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date || '')) { await say('Format: /date SAL-ORD-2026-00001 2026-12-15'); return [{ json: { route: 'n1-format' } }]; }\n  const d = await rget('Sales Order', soName);\n  if (date < d.shivalik_suggested_date) {\n    await say(`\u274c ${date} is earlier than the material check allows (${d.shivalik_suggested_date}). Pick that date or later (R1).`);\n    return [{ json: { route: 'n1-too-early' } }];\n  }\n  await confirmOrder(soName, date, 'Date changed');\n  return [{ json: { route: 'n1-date', so: soName, date } }];\n}\n\n// ---------- later sections: N2 supplier decisions, N3 artisan progress, supervisor review ----------\n// (none yet)\n\nawait say('Commands: /start, /whoami' + (role === 'Owner' ? ', /date <order> <YYYY-MM-DD>' : ''));\nreturn [{ json: { route: 'help' } }];\n"
+   }
+  }
+ ],
+ "connections": {
+  "Telegram update": {
+   "main": [
+    [
+     {
+      "node": "Identify person + handle",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "active": false,
+ "settings": {
+  "executionOrder": "v1",
+  "saveDataSuccessExecution": "all",
+  "saveDataErrorExecution": "all"
+ },
+ "pinData": {},
+ "tags": []
+}

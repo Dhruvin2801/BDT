@@ -14,6 +14,16 @@ services:
       - TZ=Asia/Kolkata
       - N8N_RUNNERS_ENABLED=true
       - N8N_DIAGNOSTICS_ENABLED=false
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      - ERP_URL=${ERP_URL}
+      - ERP_AUTH=token ${ERP_API_KEY}:${ERP_API_SECRET}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - N1_API_KEY=${N1_API_KEY}
+      - SUPPLIER_LINK_SECRET=${SUPPLIER_LINK_SECRET}
+      - OWNER_CHAT_ID=${OWNER_CHAT_ID}
+      - SUPERVISOR_CHAT_ID=${SUPERVISOR_CHAT_ID}
+      - TG_WEBHOOK_SECRET=${TG_WEBHOOK_SECRET}
+      - PUBLIC_URL=https://${NGROK_DOMAIN}
     volumes:
       - shivalik_n8n_data:/home/node/.n8n
 

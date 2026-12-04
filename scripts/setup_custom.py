@@ -26,6 +26,9 @@ FIELDS = [
     ("Batch", "shivalik_harvest_period", "Harvest period", "Data", None, "shivalik_vriksh_ref", None),
     ("Batch", "shivalik_seasoning_source", "Seasoned / treated at", "Select", "\nOwn\nCFC Saharanpur\nTrader", "shivalik_harvest_period", None),
     ("Batch", "shivalik_moisture_receipt", "Moisture at receipt (%)", "Float", None, "shivalik_seasoning_source", None),
+    # R4: who is who on Telegram (identity by Telegram user ID, never a typed name)
+    ("Employee", "shivalik_telegram_id", "Telegram user ID (bot identity)", "Data", None, "employee_name", None),
+    ("Employee", "shivalik_bot_role", "Bot role", "Select", "\nOwner\nSupervisor\nArtisan\nAccountant", "shivalik_telegram_id", None),
 ]
 
 
