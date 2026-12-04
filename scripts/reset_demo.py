@@ -3,8 +3,8 @@ Cancels submitted documents newest-first, then deletes them. Usage: python reset
 """
 from erp import *
 
-ORDER = ["Payment Entry", "Sales Invoice", "Delivery Note", "Stock Entry", "Quality Inspection", "Job Card",
-         "Work Order", "Purchase Invoice", "Purchase Receipt", "Purchase Order", "Supplier Quotation",
+ORDER = ["Payment Entry", "Sales Invoice", "Delivery Note", "Stock Entry", "Job Card",
+         "Work Order", "Purchase Invoice", "Purchase Receipt", "Quality Inspection", "Purchase Order", "Supplier Quotation",
          "Request for Quotation", "Material Request", "Production Plan", "Sales Order"]
 KEEP_BATCHES = {"WD01-S01-261110"}
 
