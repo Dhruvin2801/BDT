@@ -7,7 +7,8 @@ import json, pathlib, sys, requests
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ENVF = ROOT / ".env"
 env = dict(l.split("=", 1) for l in ENVF.read_text().splitlines() if "=" in l and not l.startswith("#"))
-BASE = env.get("RENDER_URL", "https://shivalik-n8n.onrender.com").rstrip("/")
+import os
+BASE = os.environ.get("DEPLOY_BASE") or env.get("RENDER_URL", "https://shivalik-n8n.onrender.com").rstrip("/")
 EMAIL = "owner@shivalik-demo.in"
 
 
