@@ -1,0 +1,93 @@
+{
+ "id": "shivLotLabels",
+ "name": "R3 QR labels for timber lots",
+ "nodes": [
+  {
+   "id": "400f4400-6db7-5921-aeff-2aa04e4c1f49",
+   "name": "Labels page (GET)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    0
+   ],
+   "webhookId": "fc248618-9df8-58f8-88f1-0e180ae7ad90",
+   "parameters": {
+    "httpMethod": "GET",
+    "path": "lot-qr",
+    "responseMode": "responseNode",
+    "options": {}
+   }
+  },
+  {
+   "id": "67c7f546-73dd-5f61-a831-39bbc89fdebb",
+   "name": "Build QR labels",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    260,
+    0
+   ],
+   "parameters": {
+    "jsCode": "// ---- shared helpers (prepended to every Code node by build_workflows.py) ----\n// Secrets come from n8n environment variables, never from the workflow file.\nconst ERP = $env.ERP_URL, AUTH = $env.ERP_AUTH, TG = $env.TELEGRAM_BOT_TOKEN;\nconst COMPANY = 'Shivalik Woodcraft Works', RM = 'Raw Material - S', FG = 'Finished Goods - S';\nconst H = this.helpers;\nconst erp = (method, path, body, qs) => H.httpRequest({\n  method, url: ERP + path, body, qs, json: true,\n  headers: { Authorization: AUTH, Accept: 'application/json', 'Content-Type': 'application/json' } });\nconst enc = encodeURIComponent;\nconst rget = async (dt, name) => (await erp('GET', `/api/resource/${enc(dt)}/${enc(name)}`)).data;\nconst rlist = async (dt, filters, fields = ['name'], extra = {}) => (await erp('GET', `/api/resource/${enc(dt)}`, undefined,\n  { filters: JSON.stringify(filters || []), fields: JSON.stringify(fields), limit_page_length: 500, ...extra })).data;\nconst rins = async (dt, doc) => (await erp('POST', `/api/resource/${enc(dt)}`, doc)).data;\nconst rupd = async (dt, name, doc) => (await erp('PUT', `/api/resource/${enc(dt)}/${enc(name)}`, doc)).data;\nconst rsubmit = async (dt, name) => (await erp('POST', '/api/method/frappe.client.submit', { doc: await rget(dt, name) })).message;\nconst rcomment = (dt, name, text) => rins('Comment', { comment_type: 'Comment', reference_doctype: dt, reference_name: name, content: text });\nconst tg = (method, body) => H.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${TG}/${method}`, body, json: true });\nconst iso = d => { d = new Date(d); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };\nconst wdAdd = (d, n) => { d = new Date(d); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) n--; } return d; }; // Mon-Sat\nconst nice = d => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });\nconst rs = n => '\u20b9' + Number(n).toLocaleString('en-IN');\nconst chatsFor = async role => {\n  const e = await rlist('Employee', [['shivalik_bot_role', '=', role], ['status', '=', 'Active']], ['employee_name', 'shivalik_telegram_id']);\n  const ids = e.map(x => x.shivalik_telegram_id).filter(Boolean);\n  const fallback = role === 'Owner' ? $env.OWNER_CHAT_ID : role === 'Supervisor' ? $env.SUPERVISOR_CHAT_ID : '';\n  if (ids.length) return ids;\n  if (fallback) return [fallback];\n  if ($env.DEMO_ROLE_SWITCH === 'on' && role !== 'Owner') return chatsFor('Owner'); // demo: owner's phone plays the role\n  return [];\n};\n// A job is ready only when every earlier operation of its work order is finished (ERPNext enforces this order).\nconst readyJobs = async jobs => {\n  const wos = [...new Set(jobs.map(j => j.work_order))];\n  const all = wos.length ? await rlist('Job Card', [['work_order', 'in', wos], ['docstatus', '!=', 2]], ['name', 'work_order', 'sequence_id', 'docstatus']) : [];\n  return jobs.filter(j => all.filter(x => x.work_order === j.work_order && x.sequence_id < j.sequence_id).every(x => x.docstatus === 1));\n};\nconst erpMsg = e => String(((e.response || {}).body || {}).exception || e.message || e).replace(/<[^>]+>/g, '').split(':').slice(-1)[0].trim().slice(0, 300);\n// ---- end shared helpers ----\n\n// ---- N2 helpers: signed supplier links, backup supplier options, mobile page shell ----\nconst crypto = require('crypto');\nconst tok = po => crypto.createHmac('sha256', $env.SUPPLIER_LINK_SECRET).update(po).digest('hex').slice(0, 20);\nconst link = po => `${$env.PUBLIC_URL}/webhook/n2-supplier?po=${encodeURIComponent(po)}&t=${tok(po)}`;\nconst esc = s => String(s == null ? '' : s).replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\nconst page = (title, body) => `<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>${esc(title)}</title><style>\n:root{--bg:#f6f4ef;--card:#fff;--ink:#1f1f1f;--muted:#666;--accent:#2f6b3a;--warn:#a1520f}\n@media (prefers-color-scheme:dark){:root{--bg:#1b1b1a;--card:#262624;--ink:#eee;--muted:#aaa;--accent:#6fbf7d;--warn:#f0a35c}}\nbody{font-family:system-ui,-apple-system,sans-serif;max-width:480px;margin:0 auto;padding:16px;background:var(--bg);color:var(--ink)}\nh1{font-size:20px;margin:8px 0}.card{background:var(--card);border-radius:12px;padding:16px;margin:12px 0;box-shadow:0 1px 3px #0003}\nlabel{display:block;margin-top:12px;font-weight:600}input,textarea{width:100%;padding:12px;font-size:16px;margin-top:4px;border:1px solid #9995;border-radius:8px;box-sizing:border-box;background:var(--card);color:var(--ink)}\nbutton{width:100%;padding:14px;font-size:17px;margin-top:16px;background:var(--accent);color:#fff;border:0;border-radius:10px}\n.muted{color:var(--muted);font-size:14px}.warn{color:var(--warn);font-weight:600}table{width:100%;border-collapse:collapse}td{padding:6px 0;border-bottom:1px solid #9993}\n</style></head><body><h1>${esc(title)}</h1>${body}<p class=\"muted\">Shivalik Woodcraft Works \u00b7 demo system (synthetic data)</p></body></html>`;\nconst backupOptions = async (po, today) => {\n  const out = [];\n  for (const it of po.items) {\n    const offers = await rlist('Item Price', [['price_list', '=', 'Standard Buying'], ['item_code', '=', it.item_code], ['supplier', '!=', po.supplier]], ['supplier', 'price_list_rate', 'note']);\n    for (const o of offers) {\n      const moq = Number(((o.note || '').match(/MOQ ([\\d.]+)/) || [])[1] || 0), lead = Number(((o.note || '').match(/lead (\\d+)/) || [])[1] || 0);\n      const qty = Math.max(it.stock_qty, moq), arrives = iso(wdAdd(today, lead));\n      out.push({ item: it.item_code, supplier: o.supplier, qty, rate: o.price_list_rate, total: qty * o.price_list_rate, arrives,\n        meets: !po.shivalik_need_date || arrives <= po.shivalik_need_date });\n    }\n  }\n  return out;\n};\n// ---- end N2 helpers ----\n\n// ---- shared for web views (dashboard, lot passport, QR labels, dispatch notice) ----\nconst vtok = s => crypto.createHmac('sha256', $env.SUPPLIER_LINK_SECRET).update('view:' + s).digest('hex').slice(0, 20);\nconst qs = o => Object.entries(o).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&');\nconst vlink = (path, key, params) => `${$env.PUBLIC_URL}/webhook/${path}?${qs({ ...params, t: vtok(key) })}`;\nconst vreq = $input.first().json, vq = vreq.query || {};\nconst vok = key => vq.t === vtok(key);\nconst html = (http_status, h) => [{ json: { http_status, html: h } }];\nconst denied = () => html(403, page('Link not valid', '<div class=\"card\">This link is not valid. Ask Shivalik for a new one.</div>'));\nconst wide = h => h.replace('max-width:480px', 'max-width:960px');\nconst bar = (v, max, color) => `<div style=\"background:#9993;border-radius:6px;height:10px;margin-top:4px\"><div style=\"width:${max ? Math.min(100, Math.round(v / max * 100)) : 0}%;height:10px;border-radius:6px;background:${color || 'var(--accent)'}\"></div></div>`;\nconst traceWO = async woName => { // R3: work order -> timber batches issued (material transfer) -> lot passport\n  const out = [];\n  const ses = await rlist('Stock Entry', [['work_order', '=', woName], ['purpose', '=', 'Material Transfer for Manufacture'], ['docstatus', '=', 1]], ['name']);\n  for (const se of ses) {\n    const d = await rget('Stock Entry', se.name);\n    for (const it of d.items.filter(i => /^(WD|PL)-/.test(i.item_code))) {\n      let bs = [];\n      if (it.serial_and_batch_bundle) bs = (await rget('Serial and Batch Bundle', it.serial_and_batch_bundle)).entries.map(e => [e.batch_no, Math.abs(e.qty)]);\n      else if (it.batch_no) bs = [[it.batch_no, it.qty]];\n      for (const [b, q] of bs) out.push({ batch: b, item: it.item_code, qty: q, issue: se.name });\n    }\n  }\n  return out;\n};\n\n// Printable QR labels: one per timber lot; scanning opens the lot passport.\nif (!vok('qr')) return denied();\nconst bs = await rlist('Batch', [['item', 'like', 'WD-%']], ['name', 'item', 'batch_qty', 'shivalik_species'], { order_by: 'creation asc' });\nconst cards = bs.map((b, i) => `<div class=\"card\" style=\"text-align:center;display:inline-block;width:200px;margin:6px;vertical-align:top\"><div id=\"q${i}\" style=\"display:inline-block\"></div><p><b>${esc(b.name)}</b><br><span class=\"muted\">${esc(b.item)} \u00b7 ${b.batch_qty} left \u00b7 ${esc(b.shivalik_species || 'species ?')}</span></p><a href=\"${vlink('lot', 'lot:' + b.name, { b: b.name })}\">open passport</a></div>`).join('');\nconst js = `<script src=\"https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js\"></script><script>${JSON.stringify(bs.map(b => vlink('lot', 'lot:' + b.name, { b: b.name })))}.forEach((u,i)=>new QRCode(document.getElementById('q'+i),{text:u,width:150,height:150}));</script>`;\nreturn html(200, wide(page('Timber lot QR labels', `<p class=\"muted\">Print and stick on each timber stack. Scan with any phone camera.</p>${cards}${js}`)));\n"
+   }
+  },
+  {
+   "id": "2842dfa7-c402-5081-bf71-668bb7ee87a6",
+   "name": "Show labels",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    520,
+    0
+   ],
+   "parameters": {
+    "respondWith": "text",
+    "responseBody": "={{ $json.html }}",
+    "options": {
+     "responseCode": "={{ $json.http_status }}",
+     "responseHeaders": {
+      "entries": [
+       {
+        "name": "Content-Type",
+        "value": "text/html; charset=utf-8"
+       }
+      ]
+     }
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Labels page (GET)": {
+   "main": [
+    [
+     {
+      "node": "Build QR labels",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Build QR labels": {
+   "main": [
+    [
+     {
+      "node": "Show labels",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "active": false,
+ "settings": {
+  "executionOrder": "v1",
+  "saveDataSuccessExecution": "all",
+  "saveDataErrorExecution": "all"
+ },
+ "pinData": {},
+ "tags": []
+}

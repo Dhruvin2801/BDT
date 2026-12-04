@@ -7,7 +7,8 @@ const cb = u.callback_query;
 const msg = u.message || (cb && cb.message) || {};
 const from = (cb || u.message || {}).from || {};
 const chat = (msg.chat || {}).id || from.id;
-const text = ((u.message || {}).text || '').trim();
+let text = ((u.message || {}).text || '').trim();
+if (cb && cb.data === 'menu|links') text = '/link';
 const say = (t, extra = {}) => tg('sendMessage', { chat_id: chat, text: t, ...extra });
 if (cb) await tg('answerCallbackQuery', { callback_query_id: cb.id });
 
@@ -21,13 +22,13 @@ store.asRole = store.asRole || {};
 const DEMO_EMP = { owner: 'E01', supervisor: 'E02', artisan: 'E05' };
 // ---------- role menus: every person sees only their own commands ----------
 const MENUS = {
-  Owner: ['👑 Owner menu', '/orders – orders waiting for your date decision', '/pending – job reports waiting for approval', '/date <order> <YYYY-MM-DD> – set a date yourself', '/menu – show this menu'],
-  Supervisor: ['🧑‍🔧 Supervisor menu', '/pending – job reports to approve or reject', '/jobs – all open jobs', '/menu – show this menu'],
-  Artisan: ['🪚 Artisan menu / कारीगर मेनू', '/jobs (/kaam) – my jobs, report how many done / मेरे काम', '/problem <job> <text> – report a problem / समस्या बताएं', '/menu – show this menu'],
+  Owner: ['👑 Owner menu', '/dashboard – live dashboard (orders, shop floor, suppliers, money)', '/orders – orders waiting for your date decision', '/link – get a supplier confirmation link', '/labels – QR labels for timber lots', '/pending – job reports waiting for approval', '/date <order> <YYYY-MM-DD> – set a date yourself', '/menu – show this menu'],
+  Supervisor: ['🧑‍🔧 Supervisor menu', '/pending – job reports to approve or reject', '/jobs – shop floor overview', '/dashboard – live dashboard', '/labels – QR labels for timber lots', '/menu – show this menu'],
+  Artisan: ['🪚 Artisan menu / कारीगर मेनू', '/jobs (/kaam) – my jobs, report how many done / मेरे काम', '📷 after reporting, send a photo as proof / फोटो भेजें', '/problem <job> <text> – report a problem / समस्या बताएं', '/menu – show this menu'],
   Accountant: ['🧾 Accountant menu', '/menu – show this menu']
 };
 const BTNS = {
-  Owner: [[{ text: '📋 Orders to decide', callback_data: 'menu|orders' }, { text: '✅ Pending approvals', callback_data: 'menu|pending' }]],
+  Owner: [[{ text: '📊 Dashboard', callback_data: 'menu|dash' }, { text: '📋 Orders to decide', callback_data: 'menu|orders' }], [{ text: '✅ Pending approvals', callback_data: 'menu|pending' }, { text: '📨 Supplier links', callback_data: 'menu|links' }]],
   Supervisor: [[{ text: '✅ Pending approvals', callback_data: 'menu|pending' }, { text: '📋 Open jobs', callback_data: 'n3list' }]],
   Artisan: [[{ text: '📋 My jobs / मेरे काम', callback_data: 'n3list' }]],
   Accountant: []

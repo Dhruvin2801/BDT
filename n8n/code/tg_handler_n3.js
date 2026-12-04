@@ -46,11 +46,13 @@ if (cb && (cb.data || '').startsWith('n3q|')) {
   }
   try { await rupd('Job Card', jcName, { shivalik_reported_qty: q, shivalik_reported_by: `${emp.employee_name} (${from.id})`, shivalik_review_status: 'Awaiting review' }); }
   catch (e) { await say(`❌ Not saved / दर्ज नहीं हुआ: ${erpMsg(e)}`); return [{ json: { route: 'n3-erp-refused', err: erpMsg(e) } }]; }
+  store.lastJob = store.lastJob || {}; store.lastJob[from.id] = jcName;
   await rcomment('Job Card', jcName, `N3: ${emp.employee_name} reported ${q}/${jc.for_quantity} done (cumulative) via Telegram.`);
   for (const c of await chatsFor('Supervisor'))
     if (String(c) === String(chat)) await say('🎭 Demo: the supervisor gets this on their own phone. Send /as supervisor to approve it.');
     else await tg('sendMessage', { chat_id: c, text: `👷 ${emp.employee_name} reports ${q}/${jc.for_quantity} done\n${jc.operation} · ${jc.production_item} · ${jc.work_order}\nNothing is posted until you approve (R4).`,
       reply_markup: { inline_keyboard: [[{ text: '✅ Approve', callback_data: `n3a|${jcName}|${q}` }, { text: '❌ Reject', callback_data: `n3r|${jcName}|${q}` }]] } });
+  await say(`📷 Optional: send a photo of the work now as proof. / चाहें तो काम की फोटो भेजें।`);
   await say(`Sent to supervisor ✅ ${q}/${jc.for_quantity}\nसुपरवाइज़र को भेजा गया।`);
   return [{ json: { route: 'n3-report', jc: jcName, q } }];
 }

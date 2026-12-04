@@ -9,11 +9,14 @@ OUT = D / "workflows"; OUT.mkdir(exist_ok=True)
 COMMON = (CODE / "common.js").read_text(encoding="utf-8")
 
 
-def js(name, extra=None, n2=False, mobile=False):
+def js(name, extra=None, n2=False, mobile=False, views=False):
     body = (CODE / name).read_text(encoding="utf-8")
     if extra:
         body = body.replace("// @@HANDLERS@@", extra)
+    n2 = n2 or views
     pre = COMMON + ("\n" + (CODE / "n2_common.js").read_text(encoding="utf-8") if n2 else "")
+    if views:
+        pre += "\n" + (CODE / "views_common.js").read_text(encoding="utf-8")
     if mobile:
         pre += "\n" + (CODE / "mobile_common.js").read_text(encoding="utf-8")
     return pre + "\n" + body
@@ -104,6 +107,25 @@ WF = {
         webhook("Make.com 09:00 trigger (GET)", "n5-digest", method="GET", x=0),
         code("Count orders, POs, jobs, receivables; Telegram owner", js("n5_digest.js"), 260),
         respond("Reply to Make.com", 520)]),
+    "shivOwnerDashboard": workflow("shivOwnerDashboard", "Owner dashboard page (live from ERPNext)", [
+        webhook("Owner opens dashboard (GET)", "owner-dash", method="GET", x=0),
+        code("Build dashboard", js("v_dashboard.js", views=True), 260),
+        respond_html("Show dashboard", 520)]),
+    "shivLotPassport": workflow("shivLotPassport", "R3 Timber lot passport page (QR scan)", [
+        webhook("QR scanned (GET)", "lot", method="GET", x=0),
+        code("Build lot passport", js("v_lot.js", views=True), 260),
+        respond_html("Show passport", 520)]),
+    "shivLotLabels": workflow("shivLotLabels", "R3 QR labels for timber lots", [
+        webhook("Labels page (GET)", "lot-qr", method="GET", x=0),
+        code("Build QR labels", js("v_lotqr.js", views=True), 260),
+        respond_html("Show labels", 520)]),
+    "shivN4dispatchLinks": workflow("shivN4dispatchLinks", "N4 Dispatch notice links (every 5 min)", [
+        schedule("Every 5 minutes (N4)", 5),
+        code("New deliveries -> notice link to owner", js("n4_send.js", views=True), 260)]),
+    "shivN4dispatchPage": workflow("shivN4dispatchPage", "N4 Dispatch notice page for distributor", [
+        webhook("Distributor opens notice (GET)", "n4-dispatch", method="GET", x=0),
+        code("Build dispatch notice", js("v_dispatch.js", views=True), 260),
+        respond_html("Show notice", 520)]),
     "shivKeepAwake": workflow("shivKeepAwake", "Keep awake (Render free tier)", [
         schedule("Every 10 minutes", 10),
         code("Ping own health URL", COMMON + "\nawait H.httpRequest({ url: $env.PUBLIC_URL + '/healthz' });\nreturn [{ json: { ok: true, at: new Date().toISOString() } }];", 260)]),
