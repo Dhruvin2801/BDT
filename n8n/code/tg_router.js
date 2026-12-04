@@ -11,8 +11,26 @@ const text = ((u.message || {}).text || '').trim();
 const say = (t, extra = {}) => tg('sendMessage', { chat_id: chat, text: t, ...extra });
 if (cb) await tg('answerCallbackQuery', { callback_query_id: cb.id });
 
-const emp = (await rlist('Employee', [['shivalik_telegram_id', '=', String(from.id)]], ['name', 'employee_name', 'shivalik_bot_role']))[0];
-const role = emp ? emp.shivalik_bot_role : null;
+let emp = (await rlist('Employee', [['shivalik_telegram_id', '=', String(from.id)]], ['name', 'employee_name', 'shivalik_bot_role']))[0];
+let role = emp ? emp.shivalik_bot_role : null;
+
+// ---------- DEMO ONLY: one phone plays every role (switch off with env DEMO_ROLE_SWITCH=off) ----------
+const DEMO = $env.DEMO_ROLE_SWITCH === 'on';
+const store = $getWorkflowStaticData('global');
+store.asRole = store.asRole || {};
+const DEMO_EMP = { owner: 'E01', supervisor: 'E02', artisan: 'E05' };
+if (DEMO && emp && emp.shivalik_bot_role === 'Owner' && text.startsWith('/as')) {
+  const want = (text.split(/\s+/)[1] || '').toLowerCase();
+  if (!DEMO_EMP[want]) { await say('Demo mode: /as owner | /as supervisor | /as artisan'); return [{ json: { route: 'demo-help' } }]; }
+  store.asRole[from.id] = want === 'owner' ? undefined : want;
+  const e = (await rlist('Employee', [['employee_number', '=', DEMO_EMP[want]]], ['employee_name', 'shivalik_bot_role', 'shivalik_workstation']))[0];
+  await say(`🎭 Demo mode: you are now ${e.employee_name} (${e.shivalik_bot_role}${e.shivalik_workstation ? ', ' + e.shivalik_workstation : ''}).\nSend /as owner to switch back.`);
+  return [{ json: { route: 'demo-as', as: want } }];
+}
+if (DEMO && emp && emp.shivalik_bot_role === 'Owner' && store.asRole[from.id]) {
+  emp = (await rlist('Employee', [['employee_number', '=', DEMO_EMP[store.asRole[from.id]]]], ['name', 'employee_name', 'shivalik_bot_role']))[0];
+  role = emp.shivalik_bot_role;
+}
 
 if (text.startsWith('/start') || text === '/whoami') {
   await say(emp ? `Namaste ${emp.employee_name} 🙏 You are registered as ${role}.`

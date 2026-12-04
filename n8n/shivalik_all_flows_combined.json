@@ -1,0 +1,594 @@
+{
+ "name": "Shivalik automation hub (all flows, overview - keep INACTIVE)",
+ "nodes": [
+  {
+   "id": "1659873f-4be4-58b3-8dd4-d303f6e7279c",
+   "name": "Note shivN1orderIntake",
+   "type": "n8n-nodes-base.stickyNote",
+   "typeVersion": 1,
+   "position": [
+    -40,
+    -60
+   ],
+   "parameters": {
+    "content": "## N1 Distributor order intake (R1, R5)\nN1 Distributor order intake: validate, draft order with NO date, material + capacity check, owner asked on Telegram (R1, R5)",
+    "width": 1340,
+    "height": 230,
+    "color": 5
+   }
+  },
+  {
+   "id": "42ec8f5e-f49c-525e-ba99-c24ff5ee9340",
+   "name": "Distributor order (POST)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    40
+   ],
+   "webhookId": "ee472726-d345-55ba-a590-216997ba6804",
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "n1-order",
+    "responseMode": "responseNode",
+    "options": {}
+   }
+  },
+  {
+   "id": "586d7a00-2a81-5711-9498-d6c0ac569b1b",
+   "name": "Validate order + repeats",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    260,
+    40
+   ],
+   "parameters": {
+    "jsCode": "// ---- shared helpers (prepended to every Code node by build_workflows.py) ----\n// Secrets come from n8n environment variables, never from the workflow file.\nconst ERP = $env.ERP_URL, AUTH = $env.ERP_AUTH, TG = $env.TELEGRAM_BOT_TOKEN;\nconst COMPANY = 'Shivalik Woodcraft Works', RM = 'Raw Material - S', FG = 'Finished Goods - S';\nconst H = this.helpers;\nconst erp = (method, path, body, qs) => H.httpRequest({\n  method, url: ERP + path, body, qs, json: true,\n  headers: { Authorization: AUTH, Accept: 'application/json', 'Content-Type': 'application/json' } });\nconst enc = encodeURIComponent;\nconst rget = async (dt, name) => (await erp('GET', `/api/resource/${enc(dt)}/${enc(name)}`)).data;\nconst rlist = async (dt, filters, fields = ['name'], extra = {}) => (await erp('GET', `/api/resource/${enc(dt)}`, undefined,\n  { filters: JSON.stringify(filters || []), fields: JSON.stringify(fields), limit_page_length: 500, ...extra })).data;\nconst rins = async (dt, doc) => (await erp('POST', `/api/resource/${enc(dt)}`, doc)).data;\nconst rupd = async (dt, name, doc) => (await erp('PUT', `/api/resource/${enc(dt)}/${enc(name)}`, doc)).data;\nconst rsubmit = async (dt, name) => (await erp('POST', '/api/method/frappe.client.submit', { doc: await rget(dt, name) })).message;\nconst rcomment = (dt, name, text) => rins('Comment', { comment_type: 'Comment', reference_doctype: dt, reference_name: name, content: text });\nconst tg = (method, body) => H.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${TG}/${method}`, body, json: true });\nconst iso = d => { d = new Date(d); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };\nconst wdAdd = (d, n) => { d = new Date(d); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) n--; } return d; }; // Mon-Sat\nconst nice = d => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });\nconst rs = n => '\u20b9' + Number(n).toLocaleString('en-IN');\nconst chatsFor = async role => {\n  const e = await rlist('Employee', [['shivalik_bot_role', '=', role], ['status', '=', 'Active']], ['employee_name', 'shivalik_telegram_id']);\n  const ids = e.map(x => x.shivalik_telegram_id).filter(Boolean);\n  const fallback = role === 'Owner' ? $env.OWNER_CHAT_ID : role === 'Supervisor' ? $env.SUPERVISOR_CHAT_ID : '';\n  if (ids.length) return ids;\n  if (fallback) return [fallback];\n  if ($env.DEMO_ROLE_SWITCH === 'on' && role !== 'Owner') return chatsFor('Owner'); // demo: owner's phone plays the role\n  return [];\n};\n// ---- end shared helpers ----\n\n// N1 step 1: authenticate and validate the distributor's order; handle repeats (idempotency on distributor + order_ref).\nconst req = $input.first().json;\nconst body = req.body || {};\nconst bad = (code, error, extra = {}) => [{ json: { ok: false, http_status: code, response: { status: 'rejected', error, ...extra } } }];\n\nif ((req.headers || {})['x-api-key'] !== $env.N1_API_KEY) return bad(401, 'Invalid or missing x-api-key header');\nconst { distributor_id, order_ref, items } = body;\nif (!distributor_id || !order_ref) return bad(400, 'distributor_id and order_ref are required');\nif (!Array.isArray(items) || !items.length) return bad(400, 'items must be a non-empty list of {sku, qty}');\ntry { await rget('Customer', distributor_id); } catch (e) { return bad(400, `Unknown distributor_id ${distributor_id}`); }\n\nconst errors = [], clean = [];\nitems.forEach((x, i) => {\n  const q = Number(x.qty);\n  if (!x.sku) errors.push(`items[${i}]: sku missing`);\n  else if (!(Number.isInteger(q) && q > 0)) errors.push(`items[${i}] ${x.sku}: qty must be a positive whole number`);\n  else clean.push({ sku: String(x.sku).trim().toUpperCase(), qty: q });\n});\nconst skus = [...new Set(clean.map(c => c.sku))];\nif (skus.length) {\n  const found = new Set((await rlist('Item', [['name', 'in', skus], ['is_sales_item', '=', 1], ['disabled', '=', 0]])).map(x => x.name));\n  skus.filter(s => !found.has(s)).forEach(s => errors.push(`Unknown SKU ${s}`));\n}\nif (errors.length) return bad(400, 'Validation failed - no order created', { details: errors });\n\n// Same distributor + same order_ref = a repeat. Same items -> return the original; different items -> conflict for review.\nconst prior = await rlist('Sales Order', [['customer', '=', distributor_id], ['shivalik_external_ref', '=', order_ref], ['docstatus', '!=', 2]]);\nif (prior.length) {\n  const d = await rget('Sales Order', prior[0].name);\n  const sig = a => JSON.stringify(a.sort());\n  const same = sig(d.items.map(i => `${i.item_code}:${i.qty}`)) === sig(clean.map(c => `${c.sku}:${c.qty}`));\n  if (same) return [{ json: { ok: false, http_status: 200, response: { status: 'duplicate', erp_order: d.name,\n    promise_status: d.shivalik_promise_status, note: 'Same order already received; original reference returned, nothing new created.' } } }];\n  await rcomment('Sales Order', d.name, `N1: a second request reused order_ref ${order_ref} with different items. Sent for manual review.`);\n  return bad(409, 'order_ref already used with different items - sent for manual review, nothing created', { erp_order: d.name });\n}\nreturn [{ json: { ok: true, payload: { distributor_id, order_ref, items: clean } } }];\n"
+   }
+  },
+  {
+   "id": "98246ea3-071d-50a0-9fb8-6c5d07a8773b",
+   "name": "Create draft order + material check (R1)",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    520,
+    40
+   ],
+   "parameters": {
+    "jsCode": "// ---- shared helpers (prepended to every Code node by build_workflows.py) ----\n// Secrets come from n8n environment variables, never from the workflow file.\nconst ERP = $env.ERP_URL, AUTH = $env.ERP_AUTH, TG = $env.TELEGRAM_BOT_TOKEN;\nconst COMPANY = 'Shivalik Woodcraft Works', RM = 'Raw Material - S', FG = 'Finished Goods - S';\nconst H = this.helpers;\nconst erp = (method, path, body, qs) => H.httpRequest({\n  method, url: ERP + path, body, qs, json: true,\n  headers: { Authorization: AUTH, Accept: 'application/json', 'Content-Type': 'application/json' } });\nconst enc = encodeURIComponent;\nconst rget = async (dt, name) => (await erp('GET', `/api/resource/${enc(dt)}/${enc(name)}`)).data;\nconst rlist = async (dt, filters, fields = ['name'], extra = {}) => (await erp('GET', `/api/resource/${enc(dt)}`, undefined,\n  { filters: JSON.stringify(filters || []), fields: JSON.stringify(fields), limit_page_length: 500, ...extra })).data;\nconst rins = async (dt, doc) => (await erp('POST', `/api/resource/${enc(dt)}`, doc)).data;\nconst rupd = async (dt, name, doc) => (await erp('PUT', `/api/resource/${enc(dt)}/${enc(name)}`, doc)).data;\nconst rsubmit = async (dt, name) => (await erp('POST', '/api/method/frappe.client.submit', { doc: await rget(dt, name) })).message;\nconst rcomment = (dt, name, text) => rins('Comment', { comment_type: 'Comment', reference_doctype: dt, reference_name: name, content: text });\nconst tg = (method, body) => H.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${TG}/${method}`, body, json: true });\nconst iso = d => { d = new Date(d); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };\nconst wdAdd = (d, n) => { d = new Date(d); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) n--; } return d; }; // Mon-Sat\nconst nice = d => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });\nconst rs = n => '\u20b9' + Number(n).toLocaleString('en-IN');\nconst chatsFor = async role => {\n  const e = await rlist('Employee', [['shivalik_bot_role', '=', role], ['status', '=', 'Active']], ['employee_name', 'shivalik_telegram_id']);\n  const ids = e.map(x => x.shivalik_telegram_id).filter(Boolean);\n  const fallback = role === 'Owner' ? $env.OWNER_CHAT_ID : role === 'Supervisor' ? $env.SUPERVISOR_CHAT_ID : '';\n  if (ids.length) return ids;\n  if (fallback) return [fallback];\n  if ($env.DEMO_ROLE_SWITCH === 'on' && role !== 'Owner') return chatsFor('Owner'); // demo: owner's phone plays the role\n  return [];\n};\n// ---- end shared helpers ----\n\n// N1 step 2 (R1): create the order as a DRAFT with no promised date, run the material + capacity check, suggest a date.\nconst it = $input.first().json;\nif (!it.ok) return [{ json: it }];\nconst p = it.payload;\nconst today = new Date();\nconst provisional = iso(new Date(today.getTime() + 60 * 864e5)); // ERPNext needs a date on save; never promised\n\nconst sp = await rlist('Item Price', [['price_list', '=', 'Standard Selling'], ['item_code', 'in', p.items.map(i => i.sku)]], ['item_code', 'price_list_rate']);\nconst rate = Object.fromEntries(sp.map(x => [x.item_code, x.price_list_rate]));\nconst so = await rins('Sales Order', {\n  customer: p.distributor_id, company: COMPANY, transaction_date: iso(today), po_no: p.order_ref, shivalik_external_ref: p.order_ref,\n  delivery_date: provisional, set_warehouse: FG, selling_price_list: 'Standard Selling', order_type: 'Sales',\n  shivalik_promise_status: 'Awaiting material check', shivalik_check_summary: 'Provisional placeholder date only - NOT promised (R1).',\n  items: p.items.map(i => ({ item_code: i.sku, qty: i.qty, rate: rate[i.sku], warehouse: FG, delivery_date: provisional })) });\n\n// --- material need from default BOMs, workstation load from BOM routing ---\nconst need = {}, load = {}; let waitH = 0;\nfor (const i of p.items) {\n  const b = (await rlist('BOM', [['item', '=', i.sku], ['is_default', '=', 1], ['docstatus', '=', 1]]))[0];\n  const bom = await rget('BOM', b.name);\n  for (const c of bom.items) need[c.item_code] = (need[c.item_code] || 0) + c.stock_qty / bom.quantity * i.qty;\n  for (const o of bom.operations) {\n    if ((o.description || '').includes('Waiting')) { waitH = Math.max(waitH, o.time_in_mins / 60); continue; }\n    load[o.workstation] = (load[o.workstation] || 0) + o.time_in_mins * i.qty / bom.quantity;\n  }\n}\nconst have = Object.fromEntries((await rlist('Bin', [['warehouse', '=', RM]], ['item_code', 'actual_qty'])).map(b => [b.item_code, b.actual_qty]));\nconst short = {};\nfor (const [k, v] of Object.entries(need)) { const s = Math.round((v - (have[k] || 0)) * 1000) / 1000; if (s > 1e-6) short[k] = s; }\n\n// --- supplier options for each shortage (price, MOQ, lead from Item Price notes) ---\nconst options = [];\nlet matReady = today;\nif (Object.keys(short).length) {\n  const offers = await rlist('Item Price', [['price_list', '=', 'Standard Buying'], ['item_code', 'in', Object.keys(short)]], ['item_code', 'supplier', 'price_list_rate', 'note']);\n  for (const [code, qty] of Object.entries(short)) {\n    let best = null;\n    for (const o of offers.filter(x => x.item_code === code)) {\n      const moq = Number(((o.note || '').match(/MOQ ([\\d.]+)/) || [])[1] || 0), lead = Number(((o.note || '').match(/lead (\\d+)/) || [])[1] || 0);\n      const oq = Math.max(qty, moq), arrives = wdAdd(today, lead);\n      const opt = { item: code, supplier: o.supplier, order_qty: oq, price: o.price_list_rate, total: oq * o.price_list_rate, lead_wd: lead, arrives: iso(arrives) };\n      options.push(opt);\n      if (!best || lead < best.lead_wd) best = opt;\n    }\n    if (best && new Date(best.arrives) > matReady) matReady = new Date(best.arrives);\n  }\n}\nconst caps = Object.fromEntries((await rlist('Workstation', [], ['name', 'production_capacity'])).map(w => [w.name, (w.production_capacity || 1) * 8 * 60 * 0.85]));\nlet bott = ['none', 0];\nfor (const [w, m] of Object.entries(load)) { const days = m / (caps[w] || 408); if (days > bott[1]) bott = [w, days]; }\nconst prodDays = Math.ceil(bott[1]) + Math.ceil(waitH / 24) + 1;\nconst suggested = wdAdd(matReady, prodDays);\nconst summary = (Object.keys(short).length ? 'Shortages: ' + Object.entries(short).map(([k, v]) => `${k} ${v}`).join(', ') : 'No shortages')\n  + `. Materials ready ${iso(matReady)} (fastest suppliers). Bottleneck ${bott[0]} ${bott[1].toFixed(1)} days + drying ${waitH} h + 1 day pack = ${prodDays} working days. Suggested ${iso(suggested)}.`;\n\nawait rupd('Sales Order', so.name, { shivalik_promise_status: 'Date suggested', shivalik_suggested_date: iso(suggested), shivalik_check_summary: summary });\nreturn [{ json: { ok: true, so: so.name, payload: p, short, options, suggested: iso(suggested), summary, bottleneck: bott[0] } }];\n"
+   }
+  },
+  {
+   "id": "a473b51d-d2ca-5697-b8a1-a5e43b189c69",
+   "name": "Ask owner on Telegram (R5)",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    780,
+    40
+   ],
+   "parameters": {
+    "jsCode": "// ---- shared helpers (prepended to every Code node by build_workflows.py) ----\n// Secrets come from n8n environment variables, never from the workflow file.\nconst ERP = $env.ERP_URL, AUTH = $env.ERP_AUTH, TG = $env.TELEGRAM_BOT_TOKEN;\nconst COMPANY = 'Shivalik Woodcraft Works', RM = 'Raw Material - S', FG = 'Finished Goods - S';\nconst H = this.helpers;\nconst erp = (method, path, body, qs) => H.httpRequest({\n  method, url: ERP + path, body, qs, json: true,\n  headers: { Authorization: AUTH, Accept: 'application/json', 'Content-Type': 'application/json' } });\nconst enc = encodeURIComponent;\nconst rget = async (dt, name) => (await erp('GET', `/api/resource/${enc(dt)}/${enc(name)}`)).data;\nconst rlist = async (dt, filters, fields = ['name'], extra = {}) => (await erp('GET', `/api/resource/${enc(dt)}`, undefined,\n  { filters: JSON.stringify(filters || []), fields: JSON.stringify(fields), limit_page_length: 500, ...extra })).data;\nconst rins = async (dt, doc) => (await erp('POST', `/api/resource/${enc(dt)}`, doc)).data;\nconst rupd = async (dt, name, doc) => (await erp('PUT', `/api/resource/${enc(dt)}/${enc(name)}`, doc)).data;\nconst rsubmit = async (dt, name) => (await erp('POST', '/api/method/frappe.client.submit', { doc: await rget(dt, name) })).message;\nconst rcomment = (dt, name, text) => rins('Comment', { comment_type: 'Comment', reference_doctype: dt, reference_name: name, content: text });\nconst tg = (method, body) => H.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${TG}/${method}`, body, json: true });\nconst iso = d => { d = new Date(d); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };\nconst wdAdd = (d, n) => { d = new Date(d); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) n--; } return d; }; // Mon-Sat\nconst nice = d => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });\nconst rs = n => '\u20b9' + Number(n).toLocaleString('en-IN');\nconst chatsFor = async role => {\n  const e = await rlist('Employee', [['shivalik_bot_role', '=', role], ['status', '=', 'Active']], ['employee_name', 'shivalik_telegram_id']);\n  const ids = e.map(x => x.shivalik_telegram_id).filter(Boolean);\n  const fallback = role === 'Owner' ? $env.OWNER_CHAT_ID : role === 'Supervisor' ? $env.SUPERVISOR_CHAT_ID : '';\n  if (ids.length) return ids;\n  if (fallback) return [fallback];\n  if ($env.DEMO_ROLE_SWITCH === 'on' && role !== 'Owner') return chatsFor('Owner'); // demo: owner's phone plays the role\n  return [];\n};\n// ---- end shared helpers ----\n\n// N1 step 3 (R5): owner gets the order, shortages, supplier options and the suggested date with Confirm / Change buttons.\nconst it = $input.first().json;\nif (!it.ok) return [{ json: it }];\nconst lines = [`\ud83e\uddfe New order ${it.so} from ${it.payload.distributor_id} (ref ${it.payload.order_ref})`,\n  it.payload.items.map(i => `\u2022 ${i.sku} \u00d7 ${i.qty}`).join('\\n'), ''];\nif (Object.keys(it.short).length) {\n  lines.push('\u26a0\ufe0f Short: ' + Object.entries(it.short).map(([k, v]) => `${k} ${v}`).join(', '));\n  for (const code of Object.keys(it.short)) {\n    const opts = it.options.filter(o => o.item === code)\n      .map(o => `${o.supplier}: ${o.order_qty} @ ${rs(o.price)} = ${rs(o.total)}, arrives ${nice(o.arrives)}`);\n    lines.push(`  ${code}: ` + opts.join(' | '));\n  }\n} else lines.push('\u2705 All material in stock.');\nlines.push('', `\ud83d\udcc5 Suggested delivery: ${nice(it.suggested)} (bottleneck: ${it.bottleneck})`, 'Nothing is promised to the distributor until you confirm.');\nconst keyboard = { inline_keyboard: [[{ text: `\u2705 Confirm ${nice(it.suggested)}`, callback_data: `n1c|${it.so}` }],\n  [{ text: '\u270f\ufe0f Change date', callback_data: `n1x|${it.so}` }]] };\nconst chats = await chatsFor('Owner');\nfor (const c of chats) await tg('sendMessage', { chat_id: c, text: lines.join('\\n'), reply_markup: keyboard });\nconst statusUrl = `${$env.PUBLIC_URL}/webhook/n1-status?ref=${encodeURIComponent(it.payload.order_ref)}&distributor=${encodeURIComponent(it.payload.distributor_id)}`;\nreturn [{ json: { ...it, http_status: 202, response: { status: 'received', erp_order: it.so, owner_notified: chats.length > 0,\n  message: 'Order received. The delivery date will be confirmed by the owner after the material check.', status_url: statusUrl } } }];\n"
+   }
+  },
+  {
+   "id": "646ad8de-4880-5696-8f99-c61d80c38be2",
+   "name": "Reply to distributor",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    1040,
+    40
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify($json.response) }}",
+    "options": {
+     "responseCode": "={{ $json.http_status }}"
+    }
+   }
+  },
+  {
+   "id": "21f2aff2-a31a-59ad-b649-06dc4e4bc4b8",
+   "name": "Note shivN1orderStatus",
+   "type": "n8n-nodes-base.stickyNote",
+   "typeVersion": 1,
+   "position": [
+    -40,
+    200
+   ],
+   "parameters": {
+    "content": "## N1 Distributor order status\nN1 Distributor status: date shown only after owner confirms (R1, R5)",
+    "width": 1340,
+    "height": 230,
+    "color": 5
+   }
+  },
+  {
+   "id": "14dbea74-a900-5de6-9205-4661b561fe8c",
+   "name": "Status request (GET)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    300
+   ],
+   "webhookId": "084ad3da-82ad-5a07-825b-8871078947cf",
+   "parameters": {
+    "httpMethod": "GET",
+    "path": "n1-status",
+    "responseMode": "responseNode",
+    "options": {}
+   }
+  },
+  {
+   "id": "097cdb69-67b0-5784-a2f3-02d5b22ceaad",
+   "name": "Look up order",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    260,
+    300
+   ],
+   "parameters": {
+    "jsCode": "// ---- shared helpers (prepended to every Code node by build_workflows.py) ----\n// Secrets come from n8n environment variables, never from the workflow file.\nconst ERP = $env.ERP_URL, AUTH = $env.ERP_AUTH, TG = $env.TELEGRAM_BOT_TOKEN;\nconst COMPANY = 'Shivalik Woodcraft Works', RM = 'Raw Material - S', FG = 'Finished Goods - S';\nconst H = this.helpers;\nconst erp = (method, path, body, qs) => H.httpRequest({\n  method, url: ERP + path, body, qs, json: true,\n  headers: { Authorization: AUTH, Accept: 'application/json', 'Content-Type': 'application/json' } });\nconst enc = encodeURIComponent;\nconst rget = async (dt, name) => (await erp('GET', `/api/resource/${enc(dt)}/${enc(name)}`)).data;\nconst rlist = async (dt, filters, fields = ['name'], extra = {}) => (await erp('GET', `/api/resource/${enc(dt)}`, undefined,\n  { filters: JSON.stringify(filters || []), fields: JSON.stringify(fields), limit_page_length: 500, ...extra })).data;\nconst rins = async (dt, doc) => (await erp('POST', `/api/resource/${enc(dt)}`, doc)).data;\nconst rupd = async (dt, name, doc) => (await erp('PUT', `/api/resource/${enc(dt)}/${enc(name)}`, doc)).data;\nconst rsubmit = async (dt, name) => (await erp('POST', '/api/method/frappe.client.submit', { doc: await rget(dt, name) })).message;\nconst rcomment = (dt, name, text) => rins('Comment', { comment_type: 'Comment', reference_doctype: dt, reference_name: name, content: text });\nconst tg = (method, body) => H.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${TG}/${method}`, body, json: true });\nconst iso = d => { d = new Date(d); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };\nconst wdAdd = (d, n) => { d = new Date(d); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) n--; } return d; }; // Mon-Sat\nconst nice = d => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });\nconst rs = n => '\u20b9' + Number(n).toLocaleString('en-IN');\nconst chatsFor = async role => {\n  const e = await rlist('Employee', [['shivalik_bot_role', '=', role], ['status', '=', 'Active']], ['employee_name', 'shivalik_telegram_id']);\n  const ids = e.map(x => x.shivalik_telegram_id).filter(Boolean);\n  const fallback = role === 'Owner' ? $env.OWNER_CHAT_ID : role === 'Supervisor' ? $env.SUPERVISOR_CHAT_ID : '';\n  if (ids.length) return ids;\n  if (fallback) return [fallback];\n  if ($env.DEMO_ROLE_SWITCH === 'on' && role !== 'Owner') return chatsFor('Owner'); // demo: owner's phone plays the role\n  return [];\n};\n// ---- end shared helpers ----\n\n// N1 status: the distributor checks its order. A date is shown only once the owner has confirmed it (R1/R5).\nconst req = $input.first().json;\nconst q = req.query || {};\nif ((req.headers || {})['x-api-key'] !== $env.N1_API_KEY) return [{ json: { http_status: 401, response: { error: 'Invalid or missing x-api-key header' } } }];\nconst so = (await rlist('Sales Order', [['customer', '=', q.distributor || ''], ['shivalik_external_ref', '=', q.ref || ''], ['docstatus', '!=', 2]],\n  ['name', 'shivalik_promise_status', 'delivery_date', 'per_delivered', 'status']))[0];\nif (!so) return [{ json: { http_status: 404, response: { error: 'No order with that ref for that distributor' } } }];\nconst confirmed = so.shivalik_promise_status === 'Confirmed by owner';\nreturn [{ json: { http_status: 200, response: { erp_order: so.name, order_ref: q.ref, promise_status: so.shivalik_promise_status,\n  confirmed_delivery_date: confirmed ? so.delivery_date : null, delivered_percent: so.per_delivered, erp_status: so.status } } }];\n"
+   }
+  },
+  {
+   "id": "05cc1407-e5c5-5769-a3eb-8a417f892c74",
+   "name": "Reply with status",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    520,
+    300
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify($json.response) }}",
+    "options": {
+     "responseCode": "={{ $json.http_status }}"
+    }
+   }
+  },
+  {
+   "id": "1d22f830-d1f7-546f-8355-c8b143712024",
+   "name": "Note shivTelegramRouter",
+   "type": "n8n-nodes-base.stickyNote",
+   "typeVersion": 1,
+   "position": [
+    -40,
+    460
+   ],
+   "parameters": {
+    "content": "## Telegram bot router (owner, supervisor, artisans)\nTelegram router: identifies people by Telegram ID (Employee record). Owner date decisions (N1), supplier switch (N2), artisan progress + supervisor approval (N3, R4)",
+    "width": 1340,
+    "height": 230,
+    "color": 4
+   }
+  },
+  {
+   "id": "5931bc94-cd7a-5aa3-83b1-7b8b4a6a4c73",
+   "name": "Telegram update",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    560
+   ],
+   "webhookId": "06ab8c51-8141-5a0c-b2a7-b0dac0d64ece",
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "tg",
+    "responseMode": "onReceived",
+    "options": {}
+   }
+  },
+  {
+   "id": "26774920-e42c-538c-a751-ab75ddcab8e5",
+   "name": "Identify person + handle",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    260,
+    560
+   ],
+   "parameters": {
+    "jsCode": "// ---- shared helpers (prepended to every Code node by build_workflows.py) ----\n// Secrets come from n8n environment variables, never from the workflow file.\nconst ERP = $env.ERP_URL, AUTH = $env.ERP_AUTH, TG = $env.TELEGRAM_BOT_TOKEN;\nconst COMPANY = 'Shivalik Woodcraft Works', RM = 'Raw Material - S', FG = 'Finished Goods - S';\nconst H = this.helpers;\nconst erp = (method, path, body, qs) => H.httpRequest({\n  method, url: ERP + path, body, qs, json: true,\n  headers: { Authorization: AUTH, Accept: 'application/json', 'Content-Type': 'application/json' } });\nconst enc = encodeURIComponent;\nconst rget = async (dt, name) => (await erp('GET', `/api/resource/${enc(dt)}/${enc(name)}`)).data;\nconst rlist = async (dt, filters, fields = ['name'], extra = {}) => (await erp('GET', `/api/resource/${enc(dt)}`, undefined,\n  { filters: JSON.stringify(filters || []), fields: JSON.stringify(fields), limit_page_length: 500, ...extra })).data;\nconst rins = async (dt, doc) => (await erp('POST', `/api/resource/${enc(dt)}`, doc)).data;\nconst rupd = async (dt, name, doc) => (await erp('PUT', `/api/resource/${enc(dt)}/${enc(name)}`, doc)).data;\nconst rsubmit = async (dt, name) => (await erp('POST', '/api/method/frappe.client.submit', { doc: await rget(dt, name) })).message;\nconst rcomment = (dt, name, text) => rins('Comment', { comment_type: 'Comment', reference_doctype: dt, reference_name: name, content: text });\nconst tg = (method, body) => H.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${TG}/${method}`, body, json: true });\nconst iso = d => { d = new Date(d); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };\nconst wdAdd = (d, n) => { d = new Date(d); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) n--; } return d; }; // Mon-Sat\nconst nice = d => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });\nconst rs = n => '\u20b9' + Number(n).toLocaleString('en-IN');\nconst chatsFor = async role => {\n  const e = await rlist('Employee', [['shivalik_bot_role', '=', role], ['status', '=', 'Active']], ['employee_name', 'shivalik_telegram_id']);\n  const ids = e.map(x => x.shivalik_telegram_id).filter(Boolean);\n  const fallback = role === 'Owner' ? $env.OWNER_CHAT_ID : role === 'Supervisor' ? $env.SUPERVISOR_CHAT_ID : '';\n  if (ids.length) return ids;\n  if (fallback) return [fallback];\n  if ($env.DEMO_ROLE_SWITCH === 'on' && role !== 'Owner') return chatsFor('Owner'); // demo: owner's phone plays the role\n  return [];\n};\n// ---- end shared helpers ----\n\n// ---- N2 helpers: signed supplier links, backup supplier options, mobile page shell ----\nconst crypto = require('crypto');\nconst tok = po => crypto.createHmac('sha256', $env.SUPPLIER_LINK_SECRET).update(po).digest('hex').slice(0, 20);\nconst link = po => `${$env.PUBLIC_URL}/webhook/n2-supplier?po=${encodeURIComponent(po)}&t=${tok(po)}`;\nconst esc = s => String(s == null ? '' : s).replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\nconst page = (title, body) => `<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>${esc(title)}</title><style>\n:root{--bg:#f6f4ef;--card:#fff;--ink:#1f1f1f;--muted:#666;--accent:#2f6b3a;--warn:#a1520f}\n@media (prefers-color-scheme:dark){:root{--bg:#1b1b1a;--card:#262624;--ink:#eee;--muted:#aaa;--accent:#6fbf7d;--warn:#f0a35c}}\nbody{font-family:system-ui,-apple-system,sans-serif;max-width:480px;margin:0 auto;padding:16px;background:var(--bg);color:var(--ink)}\nh1{font-size:20px;margin:8px 0}.card{background:var(--card);border-radius:12px;padding:16px;margin:12px 0;box-shadow:0 1px 3px #0003}\nlabel{display:block;margin-top:12px;font-weight:600}input,textarea{width:100%;padding:12px;font-size:16px;margin-top:4px;border:1px solid #9995;border-radius:8px;box-sizing:border-box;background:var(--card);color:var(--ink)}\nbutton{width:100%;padding:14px;font-size:17px;margin-top:16px;background:var(--accent);color:#fff;border:0;border-radius:10px}\n.muted{color:var(--muted);font-size:14px}.warn{color:var(--warn);font-weight:600}table{width:100%;border-collapse:collapse}td{padding:6px 0;border-bottom:1px solid #9993}\n</style></head><body><h1>${esc(title)}</h1>${body}<p class=\"muted\">Shivalik Woodcraft Works \u00b7 demo system (synthetic data)</p></body></html>`;\nconst backupOptions = async (po, today) => {\n  const out = [];\n  for (const it of po.items) {\n    const offers = await rlist('Item Price', [['price_list', '=', 'Standard Buying'], ['item_code', '=', it.item_code], ['supplier', '!=', po.supplier]], ['supplier', 'price_list_rate', 'note']);\n    for (const o of offers) {\n      const moq = Number(((o.note || '').match(/MOQ ([\\d.]+)/) || [])[1] || 0), lead = Number(((o.note || '').match(/lead (\\d+)/) || [])[1] || 0);\n      const qty = Math.max(it.stock_qty, moq), arrives = iso(wdAdd(today, lead));\n      out.push({ item: it.item_code, supplier: o.supplier, qty, rate: o.price_list_rate, total: qty * o.price_list_rate, arrives,\n        meets: !po.shivalik_need_date || arrives <= po.shivalik_need_date });\n    }\n  }\n  return out;\n};\n// ---- end N2 helpers ----\n\n// Telegram bot router: one webhook for every bot update. Identifies the person by Telegram user ID (Employee record),\n// then handles: /start, N1 owner date decisions. (N2 / N3 handlers are added in later sections.)\nconst req = $input.first().json;\nif ((req.headers || {})['x-telegram-bot-api-secret-token'] !== $env.TG_WEBHOOK_SECRET) return [{ json: { route: 'ignored-bad-secret' } }];\nconst u = req.body || {};\nconst cb = u.callback_query;\nconst msg = u.message || (cb && cb.message) || {};\nconst from = (cb || u.message || {}).from || {};\nconst chat = (msg.chat || {}).id || from.id;\nconst text = ((u.message || {}).text || '').trim();\nconst say = (t, extra = {}) => tg('sendMessage', { chat_id: chat, text: t, ...extra });\nif (cb) await tg('answerCallbackQuery', { callback_query_id: cb.id });\n\nlet emp = (await rlist('Employee', [['shivalik_telegram_id', '=', String(from.id)]], ['name', 'employee_name', 'shivalik_bot_role']))[0];\nlet role = emp ? emp.shivalik_bot_role : null;\n\n// ---------- DEMO ONLY: one phone plays every role (switch off with env DEMO_ROLE_SWITCH=off) ----------\nconst DEMO = $env.DEMO_ROLE_SWITCH === 'on';\nconst store = $getWorkflowStaticData('global');\nstore.asRole = store.asRole || {};\nconst DEMO_EMP = { owner: 'E01', supervisor: 'E02', artisan: 'E05' };\nif (DEMO && emp && emp.shivalik_bot_role === 'Owner' && text.startsWith('/as')) {\n  const want = (text.split(/\\s+/)[1] || '').toLowerCase();\n  if (!DEMO_EMP[want]) { await say('Demo mode: /as owner | /as supervisor | /as artisan'); return [{ json: { route: 'demo-help' } }]; }\n  store.asRole[from.id] = want === 'owner' ? undefined : want;\n  const e = (await rlist('Employee', [['employee_number', '=', DEMO_EMP[want]]], ['employee_name', 'shivalik_bot_role', 'shivalik_workstation']))[0];\n  await say(`\ud83c\udfad Demo mode: you are now ${e.employee_name} (${e.shivalik_bot_role}${e.shivalik_workstation ? ', ' + e.shivalik_workstation : ''}).\\nSend /as owner to switch back.`);\n  return [{ json: { route: 'demo-as', as: want } }];\n}\nif (DEMO && emp && emp.shivalik_bot_role === 'Owner' && store.asRole[from.id]) {\n  emp = (await rlist('Employee', [['employee_number', '=', DEMO_EMP[store.asRole[from.id]]]], ['name', 'employee_name', 'shivalik_bot_role']))[0];\n  role = emp.shivalik_bot_role;\n}\n\nif (text.startsWith('/start') || text === '/whoami') {\n  await say(emp ? `Namaste ${emp.employee_name} \ud83d\ude4f You are registered as ${role}.`\n    : `Namaste! \ud83d\ude4f Your Telegram ID is ${from.id}.\\nAsk the supervisor to put it in your Employee record in ERPNext (field \"Telegram user ID\").`);\n  return [{ json: { route: 'start', from: from.id } }];\n}\nif (!emp) { await say('You are not registered yet. Send /start to see your Telegram ID.'); return [{ json: { route: 'unregistered', from: from.id } }]; }\n\n// ---------- N1: owner confirms or changes the delivery date (R1, R5) ----------\nconst confirmOrder = async (soName, date, how) => {\n  const d = await rget('Sales Order', soName);\n  if (d.docstatus !== 0) return say(`${soName} is already ${d.shivalik_promise_status || 'submitted'} (${d.delivery_date}).`);\n  d.items.forEach(i => { i.delivery_date = date; });\n  await rupd('Sales Order', soName, { delivery_date: date, items: d.items, shivalik_promise_status: 'Confirmed by owner',\n    shivalik_owner_note: `${how} by ${emp.employee_name} via Telegram on ${new Date().toISOString().slice(0, 16)}.` });\n  await rsubmit('Sales Order', soName);\n  await rcomment('Sales Order', soName, `N1: delivery date ${date} confirmed by ${emp.employee_name} (${how}). Distributor status now shows this date.`);\n  return say(`\u2705 ${soName} confirmed for ${nice(date)}.\\nThe distributor's status link now shows this date.`);\n};\nif (cb && /^n1[cx]\\|/.test(cb.data || '')) {\n  if (role !== 'Owner') { await say('Only the owner can confirm delivery dates (R5).'); return [{ json: { route: 'n1-denied' } }]; }\n  const [kind, soName] = cb.data.split('|');\n  const d = await rget('Sales Order', soName);\n  await tg('editMessageReplyMarkup', { chat_id: chat, message_id: msg.message_id, reply_markup: { inline_keyboard: [] } });\n  if (kind === 'n1c') await confirmOrder(soName, d.shivalik_suggested_date, 'Suggested date accepted');\n  else await say(`Reply with:\\n/date ${soName} YYYY-MM-DD\\n\\nThe earliest the material check allows is ${d.shivalik_suggested_date} (R1).`);\n  return [{ json: { route: kind, so: soName } }];\n}\nif (text.startsWith('/date')) {\n  if (role !== 'Owner') { await say('Only the owner can set delivery dates (R5).'); return [{ json: { route: 'n1-denied' } }]; }\n  const [, soName, date] = text.split(/\\s+/);\n  if (!soName || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date || '')) { await say('Format: /date SAL-ORD-2026-00001 2026-12-15'); return [{ json: { route: 'n1-format' } }]; }\n  const d = await rget('Sales Order', soName);\n  if (date < d.shivalik_suggested_date) {\n    await say(`\u274c ${date} is earlier than the material check allows (${d.shivalik_suggested_date}). Pick that date or later (R1).`);\n    return [{ json: { route: 'n1-too-early' } }];\n  }\n  await confirmOrder(soName, date, 'Date changed');\n  return [{ json: { route: 'n1-date', so: soName, date } }];\n}\n\n// ---------- later sections: N2 supplier decisions, N3 artisan progress, supervisor review ----------\n// ---------- N2: owner decides on a late supplier: switch to backup (draft PO) or keep (R2, R5) ----------\nif (cb && /^n2[sk]\\|/.test(cb.data || '')) {\n  if (role !== 'Owner') { await say('Only the owner chooses suppliers (R5).'); return [{ json: { route: 'n2-denied' } }]; }\n  const [k, poName, sup] = cb.data.split('|');\n  const po = await rget('Purchase Order', poName);\n  await tg('editMessageReplyMarkup', { chat_id: chat, message_id: msg.message_id, reply_markup: { inline_keyboard: [] } });\n  if (k === 'n2k') {\n    await rcomment('Purchase Order', poName, `N2: owner ${emp.employee_name} chose to KEEP ${po.supplier} despite the late confirmation (${po.shivalik_supplier_confirmed_date}).`);\n    await say(`OK, keeping ${po.supplier} for ${poName}. Check affected order dates.`);\n    return [{ json: { route: 'n2-keep' } }];\n  }\n  const items = [];\n  for (const it of po.items) {\n    const o = (await rlist('Item Price', [['price_list', '=', 'Standard Buying'], ['item_code', '=', it.item_code], ['supplier', '=', sup]], ['price_list_rate', 'note']))[0];\n    if (!o) continue;\n    const moq = Number(((o.note || '').match(/MOQ ([\\d.]+)/) || [])[1] || 0), lead = Number(((o.note || '').match(/lead (\\d+)/) || [])[1] || 0);\n    items.push({ item_code: it.item_code, qty: Math.max(it.stock_qty, moq), uom: it.stock_uom, conversion_factor: 1, rate: o.price_list_rate,\n      schedule_date: iso(wdAdd(new Date(), lead)), warehouse: it.warehouse });\n  }\n  if (!items.length) { await say(`${sup} has no price on file for these items.`); return [{ json: { route: 'n2-noprice' } }]; }\n  const npo = await rins('Purchase Order', { supplier: sup, company: COMPANY, transaction_date: iso(new Date()),\n    schedule_date: items.map(i => i.schedule_date).sort().pop(), shivalik_need_date: po.shivalik_need_date,\n    shivalik_confirmation_status: 'Not sent', items,\n    shivalik_choice_reason: `Owner ${emp.employee_name} switched from ${po.supplier} (${poName}) because it confirmed ${po.shivalik_supplier_confirmed_date} against need ${po.shivalik_need_date}.` });\n  await rcomment('Purchase Order', poName, `N2: owner switched to ${sup}; draft ${npo.name} created. Close this PO once ${sup} confirms.`);\n  await say(`\ud83d\udd01 Draft ${npo.name} created for ${sup} (${items.map(i => `${i.item_code} ${i.qty}`).join(', ')}).\\nSubmit it in ERPNext; its supplier link will come to you automatically.\\n${ERP}/app/purchase-order/${npo.name}`);\n  return [{ json: { route: 'n2-switch', new_po: npo.name } }];\n}\n\n// ---------- N3: artisan progress by Telegram buttons; supervisor approves before anything is posted (R4) ----------\nconst jobLabel = j => `${j.operation} \u00b7 ${j.production_item} (${j.shivalik_reported_qty || 0}/${j.for_quantity})`;\nconst nowStr = d => `${iso(d)} ${d.toTimeString().slice(0, 8)}`;\nif (text === '/jobs' || text === '/kaam' || (cb && cb.data === 'n3list')) {\n  const ws = (await rget('Employee', emp.name)).shivalik_workstation;\n  const filt = [['docstatus', '=', 0], ['status', '!=', 'Completed']];\n  if (role === 'Artisan' && ws) filt.push(['workstation', '=', ws]);\n  const jobs = await rlist('Job Card', filt, ['name', 'operation', 'production_item', 'for_quantity', 'shivalik_reported_qty', 'work_order'], { order_by: 'creation asc' });\n  if (!jobs.length) { await say('No open jobs for you right now.\\n\u0905\u092d\u0940 \u0906\u092a\u0915\u0947 \u0932\u093f\u090f \u0915\u094b\u0908 \u0915\u093e\u092e \u0928\u0939\u0940\u0902 \u0939\u0948\u0964'); return [{ json: { route: 'n3-none' } }]; }\n  await say(`Your jobs / \u0906\u092a\u0915\u0947 \u0915\u093e\u092e (${ws || 'all workstations'}):`,\n    { reply_markup: { inline_keyboard: jobs.slice(0, 10).map(j => [{ text: jobLabel(j), callback_data: `n3j|${j.name}` }]) } });\n  return [{ json: { route: 'n3-list', count: jobs.length } }];\n}\nif (cb && (cb.data || '').startsWith('n3j|')) {\n  const jc = await rget('Job Card', cb.data.split('|')[1]);\n  const t = jc.for_quantity, done = jc.shivalik_reported_qty || 0;\n  const steps = [...new Set([0.25, 0.5, 0.75, 1].map(f => Math.round(t * f)))].filter(q => q > done && q > 0);\n  await say(`${jobLabel(jc)}\\nHow many are done IN TOTAL so far?\\n\u0905\u092c \u0924\u0915 \u0915\u0941\u0932 \u0915\u093f\u0924\u0928\u0947 \u092a\u0942\u0930\u0947 \u0939\u0941\u090f?`, { reply_markup: { inline_keyboard: [\n    steps.map(q => ({ text: q === t ? `\u2705 All ${q} / \u0938\u092c` : String(q), callback_data: `n3q|${jc.name}|${q}` })),\n    [{ text: '\u26a0\ufe0f Problem / \u0938\u092e\u0938\u094d\u092f\u093e', callback_data: `n3p|${jc.name}` }]] } });\n  return [{ json: { route: 'n3-job' } }];\n}\nif (cb && (cb.data || '').startsWith('n3q|')) {\n  const [, jcName, qs] = cb.data.split('|'); const q = Number(qs);\n  const jc = await rget('Job Card', jcName);\n  await tg('editMessageReplyMarkup', { chat_id: chat, message_id: msg.message_id, reply_markup: { inline_keyboard: [] } });\n  if (jc.docstatus !== 0) { await say('This job is already closed. / \u092f\u0939 \u0915\u093e\u092e \u092c\u0902\u0926 \u0939\u094b \u091a\u0941\u0915\u093e \u0939\u0948\u0964'); return [{ json: { route: 'n3-closed' } }]; }\n  if (q <= (jc.shivalik_reported_qty || 0)) {\n    await say(`Already reported ${jc.shivalik_reported_qty}. Counts are cumulative, so nothing was added.\\n\u092a\u0939\u0932\u0947 \u0939\u0940 \u0926\u0930\u094d\u091c \u0939\u0948, \u0915\u0941\u091b \u0928\u0939\u0940\u0902 \u091c\u094b\u0921\u093c\u093e \u0917\u092f\u093e\u0964`);\n    return [{ json: { route: 'n3-repeat' } }];\n  }\n  await rupd('Job Card', jcName, { shivalik_reported_qty: q, shivalik_reported_by: `${emp.employee_name} (${from.id})`, shivalik_review_status: 'Awaiting review' });\n  await rcomment('Job Card', jcName, `N3: ${emp.employee_name} reported ${q}/${jc.for_quantity} done (cumulative) via Telegram.`);\n  for (const c of await chatsFor('Supervisor'))\n    await tg('sendMessage', { chat_id: c, text: `\ud83d\udc77 ${emp.employee_name} reports ${q}/${jc.for_quantity} done\\n${jc.operation} \u00b7 ${jc.production_item} \u00b7 ${jc.work_order}\\nNothing is posted until you approve (R4).`,\n      reply_markup: { inline_keyboard: [[{ text: '\u2705 Approve', callback_data: `n3a|${jcName}|${q}` }, { text: '\u274c Reject', callback_data: `n3r|${jcName}|${q}` }]] } });\n  await say(`Sent to supervisor \u2705 ${q}/${jc.for_quantity}\\n\u0938\u0941\u092a\u0930\u0935\u093e\u0907\u091c\u093c\u0930 \u0915\u094b \u092d\u0947\u091c\u093e \u0917\u092f\u093e\u0964`);\n  return [{ json: { route: 'n3-report', jc: jcName, q } }];\n}\nif (cb && (cb.data || '').startsWith('n3p|')) {\n  await say(`Type the problem like this / \u0910\u0938\u0947 \u0932\u093f\u0916\u0947\u0902:\\n/problem ${cb.data.split('|')[1]} no handles left`);\n  return [{ json: { route: 'n3-problem-help' } }];\n}\nif (text.startsWith('/problem')) {\n  const [, jcName, ...rest] = text.split(/\\s+/);\n  if (!jcName || !rest.length) { await say('Format: /problem PO-JOB00012 what is wrong'); return [{ json: { route: 'n3-problem-format' } }]; }\n  await rupd('Job Card', jcName, { shivalik_problem: `${emp.employee_name}: ${rest.join(' ')}` });\n  await rcomment('Job Card', jcName, `N3 problem from ${emp.employee_name}: ${rest.join(' ')}`);\n  for (const c of [...await chatsFor('Supervisor'), ...await chatsFor('Owner')])\n    await tg('sendMessage', { chat_id: c, text: `\u26a0\ufe0f Problem on ${jcName} from ${emp.employee_name}:\\n${rest.join(' ')}` });\n  await say('Problem sent to supervisor and owner. / \u0938\u092e\u0938\u094d\u092f\u093e \u092d\u0947\u091c \u0926\u0940 \u0917\u0908\u0964');\n  return [{ json: { route: 'n3-problem' } }];\n}\nif (cb && /^n3[ar]\\|/.test(cb.data || '')) {\n  if (role !== 'Supervisor' && role !== 'Owner') { await say('Only the supervisor can approve progress (R4).'); return [{ json: { route: 'n3-denied' } }]; }\n  const [k, jcName, qs] = cb.data.split('|'); const q = Number(qs);\n  const jc = await rget('Job Card', jcName);\n  await tg('editMessageReplyMarkup', { chat_id: chat, message_id: msg.message_id, reply_markup: { inline_keyboard: [] } });\n  const reporter = ((jc.shivalik_reported_by || '').match(/\\((\\d+)\\)$/) || [])[1];\n  const logged = (jc.time_logs || []).reduce((a, t) => a + (t.completed_qty || 0), 0);\n  if (k === 'n3r') {\n    await rupd('Job Card', jcName, { shivalik_review_status: 'Rejected', shivalik_reported_qty: logged });\n    await rcomment('Job Card', jcName, `N3: ${emp.employee_name} rejected the report of ${q}; count reset to ${logged}.`);\n    await say(`\u274c Rejected. ${jcName} stays at ${logged}/${jc.for_quantity}.`);\n    if (reporter) await tg('sendMessage', { chat_id: reporter, text: `\u274c Supervisor did not accept ${q} on ${jc.operation} \u00b7 ${jc.production_item}. Please recount.\\n\u0926\u094b\u092c\u093e\u0930\u093e \u0917\u093f\u0928\u0947\u0902\u0964` });\n    return [{ json: { route: 'n3-reject' } }];\n  }\n  const add = q - logged;\n  if (add <= 0) { await say(`Already posted up to ${logged}.`); return [{ json: { route: 'n3-already' } }]; }\n  const mins = Math.max(1, Math.round((jc.time_required || jc.for_quantity) / jc.for_quantity * add));\n  const end = new Date(), start = new Date(end.getTime() - mins * 60000);\n  const logs = (jc.time_logs || []).concat([{ from_time: nowStr(start), to_time: nowStr(end), time_in_mins: mins, completed_qty: add }]);\n  await rupd('Job Card', jcName, { time_logs: logs, shivalik_review_status: 'Approved' });\n  let closed = false;\n  if (q >= jc.for_quantity) { await rsubmit('Job Card', jcName); closed = true; }\n  await rcomment('Job Card', jcName, `N3: ${emp.employee_name} approved ${q}/${jc.for_quantity}; posted +${add}${closed ? ', job card completed' : ''}.`);\n  await say(`\u2705 Posted ${q}/${jc.for_quantity} on ${jcName}${closed ? ' - job completed' : ''}.`);\n  if (reporter) await tg('sendMessage', { chat_id: reporter, text: `\u2705 Supervisor approved ${q}/${jc.for_quantity} on ${jc.operation} \u00b7 ${jc.production_item}.\\n\u092e\u0902\u091c\u093c\u0942\u0930 \u0939\u094b \u0917\u092f\u093e\u0964` });\n  return [{ json: { route: 'n3-approve', jc: jcName, posted: add, closed } }];\n}\n\n\nawait say('Commands: /start, /whoami, /jobs (\u0915\u093e\u092e)' + (role === 'Owner' ? ', /date <order> <YYYY-MM-DD>' : '') + (role === 'Artisan' ? ', /problem <job> <text>' : ''));\nreturn [{ json: { route: 'help' } }];\n"
+   }
+  },
+  {
+   "id": "332f9ecd-5dd8-53e5-8645-02b0a57e5201",
+   "name": "Note shivN2supplierLinks",
+   "type": "n8n-nodes-base.stickyNote",
+   "typeVersion": 1,
+   "position": [
+    -40,
+    720
+   ],
+   "parameters": {
+    "content": "## N2 Send supplier confirmation links (R2)\nN2 Every 5 min: new POs get a signed supplier link sent to the owner (R2)",
+    "width": 1340,
+    "height": 230,
+    "color": 6
+   }
+  },
+  {
+   "id": "8829e42b-e3c7-5990-bff1-a1192e9ac2f4",
+   "name": "Every 5 minutes",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    820
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "minutes",
+       "minutesInterval": 5
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "ff436f7b-9984-5f0c-924b-1f4f90da62c1",
+   "name": "New POs -> signed link to owner",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    260,
+    820
+   ],
+   "parameters": {
+    "jsCode": "// ---- shared helpers (prepended to every Code node by build_workflows.py) ----\n// Secrets come from n8n environment variables, never from the workflow file.\nconst ERP = $env.ERP_URL, AUTH = $env.ERP_AUTH, TG = $env.TELEGRAM_BOT_TOKEN;\nconst COMPANY = 'Shivalik Woodcraft Works', RM = 'Raw Material - S', FG = 'Finished Goods - S';\nconst H = this.helpers;\nconst erp = (method, path, body, qs) => H.httpRequest({\n  method, url: ERP + path, body, qs, json: true,\n  headers: { Authorization: AUTH, Accept: 'application/json', 'Content-Type': 'application/json' } });\nconst enc = encodeURIComponent;\nconst rget = async (dt, name) => (await erp('GET', `/api/resource/${enc(dt)}/${enc(name)}`)).data;\nconst rlist = async (dt, filters, fields = ['name'], extra = {}) => (await erp('GET', `/api/resource/${enc(dt)}`, undefined,\n  { filters: JSON.stringify(filters || []), fields: JSON.stringify(fields), limit_page_length: 500, ...extra })).data;\nconst rins = async (dt, doc) => (await erp('POST', `/api/resource/${enc(dt)}`, doc)).data;\nconst rupd = async (dt, name, doc) => (await erp('PUT', `/api/resource/${enc(dt)}/${enc(name)}`, doc)).data;\nconst rsubmit = async (dt, name) => (await erp('POST', '/api/method/frappe.client.submit', { doc: await rget(dt, name) })).message;\nconst rcomment = (dt, name, text) => rins('Comment', { comment_type: 'Comment', reference_doctype: dt, reference_name: name, content: text });\nconst tg = (method, body) => H.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${TG}/${method}`, body, json: true });\nconst iso = d => { d = new Date(d); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };\nconst wdAdd = (d, n) => { d = new Date(d); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) n--; } return d; }; // Mon-Sat\nconst nice = d => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });\nconst rs = n => '\u20b9' + Number(n).toLocaleString('en-IN');\nconst chatsFor = async role => {\n  const e = await rlist('Employee', [['shivalik_bot_role', '=', role], ['status', '=', 'Active']], ['employee_name', 'shivalik_telegram_id']);\n  const ids = e.map(x => x.shivalik_telegram_id).filter(Boolean);\n  const fallback = role === 'Owner' ? $env.OWNER_CHAT_ID : role === 'Supervisor' ? $env.SUPERVISOR_CHAT_ID : '';\n  if (ids.length) return ids;\n  if (fallback) return [fallback];\n  if ($env.DEMO_ROLE_SWITCH === 'on' && role !== 'Owner') return chatsFor('Owner'); // demo: owner's phone plays the role\n  return [];\n};\n// ---- end shared helpers ----\n\n// ---- N2 helpers: signed supplier links, backup supplier options, mobile page shell ----\nconst crypto = require('crypto');\nconst tok = po => crypto.createHmac('sha256', $env.SUPPLIER_LINK_SECRET).update(po).digest('hex').slice(0, 20);\nconst link = po => `${$env.PUBLIC_URL}/webhook/n2-supplier?po=${encodeURIComponent(po)}&t=${tok(po)}`;\nconst esc = s => String(s == null ? '' : s).replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\nconst page = (title, body) => `<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>${esc(title)}</title><style>\n:root{--bg:#f6f4ef;--card:#fff;--ink:#1f1f1f;--muted:#666;--accent:#2f6b3a;--warn:#a1520f}\n@media (prefers-color-scheme:dark){:root{--bg:#1b1b1a;--card:#262624;--ink:#eee;--muted:#aaa;--accent:#6fbf7d;--warn:#f0a35c}}\nbody{font-family:system-ui,-apple-system,sans-serif;max-width:480px;margin:0 auto;padding:16px;background:var(--bg);color:var(--ink)}\nh1{font-size:20px;margin:8px 0}.card{background:var(--card);border-radius:12px;padding:16px;margin:12px 0;box-shadow:0 1px 3px #0003}\nlabel{display:block;margin-top:12px;font-weight:600}input,textarea{width:100%;padding:12px;font-size:16px;margin-top:4px;border:1px solid #9995;border-radius:8px;box-sizing:border-box;background:var(--card);color:var(--ink)}\nbutton{width:100%;padding:14px;font-size:17px;margin-top:16px;background:var(--accent);color:#fff;border:0;border-radius:10px}\n.muted{color:var(--muted);font-size:14px}.warn{color:var(--warn);font-weight:600}table{width:100%;border-collapse:collapse}td{padding:6px 0;border-bottom:1px solid #9993}\n</style></head><body><h1>${esc(title)}</h1>${body}<p class=\"muted\">Shivalik Woodcraft Works \u00b7 demo system (synthetic data)</p></body></html>`;\nconst backupOptions = async (po, today) => {\n  const out = [];\n  for (const it of po.items) {\n    const offers = await rlist('Item Price', [['price_list', '=', 'Standard Buying'], ['item_code', '=', it.item_code], ['supplier', '!=', po.supplier]], ['supplier', 'price_list_rate', 'note']);\n    for (const o of offers) {\n      const moq = Number(((o.note || '').match(/MOQ ([\\d.]+)/) || [])[1] || 0), lead = Number(((o.note || '').match(/lead (\\d+)/) || [])[1] || 0);\n      const qty = Math.max(it.stock_qty, moq), arrives = iso(wdAdd(today, lead));\n      out.push({ item: it.item_code, supplier: o.supplier, qty, rate: o.price_list_rate, total: qty * o.price_list_rate, arrives,\n        meets: !po.shivalik_need_date || arrives <= po.shivalik_need_date });\n    }\n  }\n  return out;\n};\n// ---- end N2 helpers ----\n\n// N2a (every 5 min): each newly submitted PO gets a signed supplier link; the owner forwards it (WhatsApp/SMS) to the supplier.\nconst pos = await rlist('Purchase Order', [['docstatus', '=', 1], ['shivalik_confirmation_status', 'in', ['Not sent', '']],\n  ['status', 'not in', ['Closed', 'Completed', 'Cancelled']]], ['name', 'supplier', 'schedule_date', 'shivalik_need_date', 'grand_total']);\nconst owners = await chatsFor('Owner');\nconst sent = [];\nfor (const po of pos) {\n  const l = link(po.name);\n  await rupd('Purchase Order', po.name, { shivalik_confirmation_status: 'Awaiting supplier' });\n  await rcomment('Purchase Order', po.name, `N2: supplier confirmation link created: ${l}`);\n  for (const c of owners) await tg('sendMessage', { chat_id: c, disable_web_page_preview: true,\n    text: `\ud83d\udce8 Forward to ${po.supplier} for ${po.name} (${rs(po.grand_total)}, needed by ${po.shivalik_need_date || po.schedule_date}):\\n${l}\\n\\nThe supplier confirms date and quantity; you get an alert if it is late or short.` });\n  sent.push(po.name);\n}\nreturn [{ json: { sent } }];\n"
+   }
+  },
+  {
+   "id": "2ff3e0ac-53da-54ae-9a1d-ffcec04a2900",
+   "name": "Note shivN2supplierPage",
+   "type": "n8n-nodes-base.stickyNote",
+   "typeVersion": 1,
+   "position": [
+    -40,
+    980
+   ],
+   "parameters": {
+    "content": "## N2 Supplier confirmation page (GET)\nN2 Supplier opens the link: phone form, no login (R2)",
+    "width": 1340,
+    "height": 230,
+    "color": 6
+   }
+  },
+  {
+   "id": "aac3569d-e194-5b74-b238-3f7e23e8dacf",
+   "name": "Supplier opens link (GET)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    1080
+   ],
+   "webhookId": "9082ff90-8dd4-57ba-a498-b790203103ee",
+   "parameters": {
+    "httpMethod": "GET",
+    "path": "n2-supplier",
+    "responseMode": "responseNode",
+    "options": {}
+   }
+  },
+  {
+   "id": "5b1fa736-8a54-5c40-bc7b-9854092f441f",
+   "name": "Build form",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    260,
+    1080
+   ],
+   "parameters": {
+    "jsCode": "// ---- shared helpers (prepended to every Code node by build_workflows.py) ----\n// Secrets come from n8n environment variables, never from the workflow file.\nconst ERP = $env.ERP_URL, AUTH = $env.ERP_AUTH, TG = $env.TELEGRAM_BOT_TOKEN;\nconst COMPANY = 'Shivalik Woodcraft Works', RM = 'Raw Material - S', FG = 'Finished Goods - S';\nconst H = this.helpers;\nconst erp = (method, path, body, qs) => H.httpRequest({\n  method, url: ERP + path, body, qs, json: true,\n  headers: { Authorization: AUTH, Accept: 'application/json', 'Content-Type': 'application/json' } });\nconst enc = encodeURIComponent;\nconst rget = async (dt, name) => (await erp('GET', `/api/resource/${enc(dt)}/${enc(name)}`)).data;\nconst rlist = async (dt, filters, fields = ['name'], extra = {}) => (await erp('GET', `/api/resource/${enc(dt)}`, undefined,\n  { filters: JSON.stringify(filters || []), fields: JSON.stringify(fields), limit_page_length: 500, ...extra })).data;\nconst rins = async (dt, doc) => (await erp('POST', `/api/resource/${enc(dt)}`, doc)).data;\nconst rupd = async (dt, name, doc) => (await erp('PUT', `/api/resource/${enc(dt)}/${enc(name)}`, doc)).data;\nconst rsubmit = async (dt, name) => (await erp('POST', '/api/method/frappe.client.submit', { doc: await rget(dt, name) })).message;\nconst rcomment = (dt, name, text) => rins('Comment', { comment_type: 'Comment', reference_doctype: dt, reference_name: name, content: text });\nconst tg = (method, body) => H.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${TG}/${method}`, body, json: true });\nconst iso = d => { d = new Date(d); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };\nconst wdAdd = (d, n) => { d = new Date(d); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) n--; } return d; }; // Mon-Sat\nconst nice = d => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });\nconst rs = n => '\u20b9' + Number(n).toLocaleString('en-IN');\nconst chatsFor = async role => {\n  const e = await rlist('Employee', [['shivalik_bot_role', '=', role], ['status', '=', 'Active']], ['employee_name', 'shivalik_telegram_id']);\n  const ids = e.map(x => x.shivalik_telegram_id).filter(Boolean);\n  const fallback = role === 'Owner' ? $env.OWNER_CHAT_ID : role === 'Supervisor' ? $env.SUPERVISOR_CHAT_ID : '';\n  if (ids.length) return ids;\n  if (fallback) return [fallback];\n  if ($env.DEMO_ROLE_SWITCH === 'on' && role !== 'Owner') return chatsFor('Owner'); // demo: owner's phone plays the role\n  return [];\n};\n// ---- end shared helpers ----\n\n// ---- N2 helpers: signed supplier links, backup supplier options, mobile page shell ----\nconst crypto = require('crypto');\nconst tok = po => crypto.createHmac('sha256', $env.SUPPLIER_LINK_SECRET).update(po).digest('hex').slice(0, 20);\nconst link = po => `${$env.PUBLIC_URL}/webhook/n2-supplier?po=${encodeURIComponent(po)}&t=${tok(po)}`;\nconst esc = s => String(s == null ? '' : s).replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\nconst page = (title, body) => `<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>${esc(title)}</title><style>\n:root{--bg:#f6f4ef;--card:#fff;--ink:#1f1f1f;--muted:#666;--accent:#2f6b3a;--warn:#a1520f}\n@media (prefers-color-scheme:dark){:root{--bg:#1b1b1a;--card:#262624;--ink:#eee;--muted:#aaa;--accent:#6fbf7d;--warn:#f0a35c}}\nbody{font-family:system-ui,-apple-system,sans-serif;max-width:480px;margin:0 auto;padding:16px;background:var(--bg);color:var(--ink)}\nh1{font-size:20px;margin:8px 0}.card{background:var(--card);border-radius:12px;padding:16px;margin:12px 0;box-shadow:0 1px 3px #0003}\nlabel{display:block;margin-top:12px;font-weight:600}input,textarea{width:100%;padding:12px;font-size:16px;margin-top:4px;border:1px solid #9995;border-radius:8px;box-sizing:border-box;background:var(--card);color:var(--ink)}\nbutton{width:100%;padding:14px;font-size:17px;margin-top:16px;background:var(--accent);color:#fff;border:0;border-radius:10px}\n.muted{color:var(--muted);font-size:14px}.warn{color:var(--warn);font-weight:600}table{width:100%;border-collapse:collapse}td{padding:6px 0;border-bottom:1px solid #9993}\n</style></head><body><h1>${esc(title)}</h1>${body}<p class=\"muted\">Shivalik Woodcraft Works \u00b7 demo system (synthetic data)</p></body></html>`;\nconst backupOptions = async (po, today) => {\n  const out = [];\n  for (const it of po.items) {\n    const offers = await rlist('Item Price', [['price_list', '=', 'Standard Buying'], ['item_code', '=', it.item_code], ['supplier', '!=', po.supplier]], ['supplier', 'price_list_rate', 'note']);\n    for (const o of offers) {\n      const moq = Number(((o.note || '').match(/MOQ ([\\d.]+)/) || [])[1] || 0), lead = Number(((o.note || '').match(/lead (\\d+)/) || [])[1] || 0);\n      const qty = Math.max(it.stock_qty, moq), arrives = iso(wdAdd(today, lead));\n      out.push({ item: it.item_code, supplier: o.supplier, qty, rate: o.price_list_rate, total: qty * o.price_list_rate, arrives,\n        meets: !po.shivalik_need_date || arrives <= po.shivalik_need_date });\n    }\n  }\n  return out;\n};\n// ---- end N2 helpers ----\n\n// N2b: the supplier opens the signed link and sees a phone-friendly form for the PO (no login, no ERP access).\nconst q = $input.first().json.query || {};\nif (!q.po || q.t !== tok(q.po)) return [{ json: { http_status: 403, html: page('Link not valid', '<div class=\"card\">This link is invalid. Please ask Shivalik for a new one.</div>') } }];\nlet po;\ntry { po = await rget('Purchase Order', q.po); } catch (e) { return [{ json: { http_status: 404, html: page('Order not found', '<div class=\"card\">This order no longer exists.</div>') } }]; }\nif (po.docstatus !== 1) return [{ json: { http_status: 410, html: page('Order closed', '<div class=\"card\">This order was cancelled.</div>') } }];\nconst lines = po.items.map((it, i) => `<tr><td>${esc(it.item_code)}<br><span class=\"muted\">${esc((it.description || '').slice(0, 60))}</span></td>\n<td><label>Qty you will supply (${esc(it.stock_uom)})<input type=\"number\" name=\"qty_${i}\" min=\"0\" max=\"${it.stock_qty}\" step=\"any\" value=\"${it.stock_qty}\" required></label></td></tr>`).join('');\nconst prev = po.shivalik_supplier_confirmed_date ? `<p class=\"muted\">Previously confirmed: ${esc(po.shivalik_supplier_confirmed_date)} (${esc(po.shivalik_confirmation_status)})</p>` : '';\nconst body = `<div class=\"card\"><b>${esc(po.name)}</b> \u00b7 ${esc(po.supplier)}<br>Needed by <b>${esc(po.shivalik_need_date || po.schedule_date)}</b>${prev}</div>\n<form method=\"POST\" action=\"${$env.PUBLIC_URL}/webhook/n2-supplier\" class=\"card\">\n<input type=\"hidden\" name=\"po\" value=\"${esc(po.name)}\"><input type=\"hidden\" name=\"t\" value=\"${esc(q.t)}\">\n<table>${lines}</table>\n<label>Date you will deliver<input type=\"date\" name=\"date\" value=\"${esc(po.schedule_date)}\" min=\"${iso(new Date())}\" required></label>\n<label>Note (optional)<textarea name=\"note\" rows=\"2\" placeholder=\"e.g. truck leaves Dehradun at 6 am\"></textarea></label>\n<button type=\"submit\">Confirm</button></form>`;\nreturn [{ json: { http_status: 200, html: page('Confirm your delivery', body) } }];\n"
+   }
+  },
+  {
+   "id": "55211541-ae49-5941-8ece-e7b778e1a7c1",
+   "name": "Show page",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    520,
+    1080
+   ],
+   "parameters": {
+    "respondWith": "text",
+    "responseBody": "={{ $json.html }}",
+    "options": {
+     "responseCode": "={{ $json.http_status }}",
+     "responseHeaders": {
+      "entries": [
+       {
+        "name": "Content-Type",
+        "value": "text/html; charset=utf-8"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "00f1a06c-6ab3-5fa1-b4f1-a4ab919f06fe",
+   "name": "Note shivN2supplierSubmit",
+   "type": "n8n-nodes-base.stickyNote",
+   "typeVersion": 1,
+   "position": [
+    -40,
+    1240
+   ],
+   "parameters": {
+    "content": "## N2 Supplier confirmation submit + late alert (R2, R5)\nN2 Supplier confirms: on time recorded; late/short -> owner alert with backup supplier options (R2, R5)",
+    "width": 1340,
+    "height": 230,
+    "color": 6
+   }
+  },
+  {
+   "id": "99294e22-6ff4-5619-afda-27333f3311e0",
+   "name": "Supplier submits (POST)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    1340
+   ],
+   "webhookId": "d3fe4e56-c718-5ee9-8029-cb054a2eeabe",
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "n2-supplier",
+    "responseMode": "responseNode",
+    "options": {}
+   }
+  },
+  {
+   "id": "9f844c8a-9d29-5f68-b562-fdda89e9effb",
+   "name": "Record + alert owner if late/short",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    260,
+    1340
+   ],
+   "parameters": {
+    "jsCode": "// ---- shared helpers (prepended to every Code node by build_workflows.py) ----\n// Secrets come from n8n environment variables, never from the workflow file.\nconst ERP = $env.ERP_URL, AUTH = $env.ERP_AUTH, TG = $env.TELEGRAM_BOT_TOKEN;\nconst COMPANY = 'Shivalik Woodcraft Works', RM = 'Raw Material - S', FG = 'Finished Goods - S';\nconst H = this.helpers;\nconst erp = (method, path, body, qs) => H.httpRequest({\n  method, url: ERP + path, body, qs, json: true,\n  headers: { Authorization: AUTH, Accept: 'application/json', 'Content-Type': 'application/json' } });\nconst enc = encodeURIComponent;\nconst rget = async (dt, name) => (await erp('GET', `/api/resource/${enc(dt)}/${enc(name)}`)).data;\nconst rlist = async (dt, filters, fields = ['name'], extra = {}) => (await erp('GET', `/api/resource/${enc(dt)}`, undefined,\n  { filters: JSON.stringify(filters || []), fields: JSON.stringify(fields), limit_page_length: 500, ...extra })).data;\nconst rins = async (dt, doc) => (await erp('POST', `/api/resource/${enc(dt)}`, doc)).data;\nconst rupd = async (dt, name, doc) => (await erp('PUT', `/api/resource/${enc(dt)}/${enc(name)}`, doc)).data;\nconst rsubmit = async (dt, name) => (await erp('POST', '/api/method/frappe.client.submit', { doc: await rget(dt, name) })).message;\nconst rcomment = (dt, name, text) => rins('Comment', { comment_type: 'Comment', reference_doctype: dt, reference_name: name, content: text });\nconst tg = (method, body) => H.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${TG}/${method}`, body, json: true });\nconst iso = d => { d = new Date(d); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };\nconst wdAdd = (d, n) => { d = new Date(d); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) n--; } return d; }; // Mon-Sat\nconst nice = d => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });\nconst rs = n => '\u20b9' + Number(n).toLocaleString('en-IN');\nconst chatsFor = async role => {\n  const e = await rlist('Employee', [['shivalik_bot_role', '=', role], ['status', '=', 'Active']], ['employee_name', 'shivalik_telegram_id']);\n  const ids = e.map(x => x.shivalik_telegram_id).filter(Boolean);\n  const fallback = role === 'Owner' ? $env.OWNER_CHAT_ID : role === 'Supervisor' ? $env.SUPERVISOR_CHAT_ID : '';\n  if (ids.length) return ids;\n  if (fallback) return [fallback];\n  if ($env.DEMO_ROLE_SWITCH === 'on' && role !== 'Owner') return chatsFor('Owner'); // demo: owner's phone plays the role\n  return [];\n};\n// ---- end shared helpers ----\n\n// ---- N2 helpers: signed supplier links, backup supplier options, mobile page shell ----\nconst crypto = require('crypto');\nconst tok = po => crypto.createHmac('sha256', $env.SUPPLIER_LINK_SECRET).update(po).digest('hex').slice(0, 20);\nconst link = po => `${$env.PUBLIC_URL}/webhook/n2-supplier?po=${encodeURIComponent(po)}&t=${tok(po)}`;\nconst esc = s => String(s == null ? '' : s).replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\nconst page = (title, body) => `<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>${esc(title)}</title><style>\n:root{--bg:#f6f4ef;--card:#fff;--ink:#1f1f1f;--muted:#666;--accent:#2f6b3a;--warn:#a1520f}\n@media (prefers-color-scheme:dark){:root{--bg:#1b1b1a;--card:#262624;--ink:#eee;--muted:#aaa;--accent:#6fbf7d;--warn:#f0a35c}}\nbody{font-family:system-ui,-apple-system,sans-serif;max-width:480px;margin:0 auto;padding:16px;background:var(--bg);color:var(--ink)}\nh1{font-size:20px;margin:8px 0}.card{background:var(--card);border-radius:12px;padding:16px;margin:12px 0;box-shadow:0 1px 3px #0003}\nlabel{display:block;margin-top:12px;font-weight:600}input,textarea{width:100%;padding:12px;font-size:16px;margin-top:4px;border:1px solid #9995;border-radius:8px;box-sizing:border-box;background:var(--card);color:var(--ink)}\nbutton{width:100%;padding:14px;font-size:17px;margin-top:16px;background:var(--accent);color:#fff;border:0;border-radius:10px}\n.muted{color:var(--muted);font-size:14px}.warn{color:var(--warn);font-weight:600}table{width:100%;border-collapse:collapse}td{padding:6px 0;border-bottom:1px solid #9993}\n</style></head><body><h1>${esc(title)}</h1>${body}<p class=\"muted\">Shivalik Woodcraft Works \u00b7 demo system (synthetic data)</p></body></html>`;\nconst backupOptions = async (po, today) => {\n  const out = [];\n  for (const it of po.items) {\n    const offers = await rlist('Item Price', [['price_list', '=', 'Standard Buying'], ['item_code', '=', it.item_code], ['supplier', '!=', po.supplier]], ['supplier', 'price_list_rate', 'note']);\n    for (const o of offers) {\n      const moq = Number(((o.note || '').match(/MOQ ([\\d.]+)/) || [])[1] || 0), lead = Number(((o.note || '').match(/lead (\\d+)/) || [])[1] || 0);\n      const qty = Math.max(it.stock_qty, moq), arrives = iso(wdAdd(today, lead));\n      out.push({ item: it.item_code, supplier: o.supplier, qty, rate: o.price_list_rate, total: qty * o.price_list_rate, arrives,\n        meets: !po.shivalik_need_date || arrives <= po.shivalik_need_date });\n    }\n  }\n  return out;\n};\n// ---- end N2 helpers ----\n\n// N2c (R2): supplier submits date + quantities. On time -> recorded. Late or short -> owner alert with backup options (R5 decides).\nconst b = $input.first().json.body || {};\nif (!b.po || b.t !== tok(b.po)) return [{ json: { http_status: 403, html: page('Link not valid', '<div class=\"card\">This link is invalid.</div>') } }];\nconst po = await rget('Purchase Order', b.po);\nif (po.docstatus !== 1) return [{ json: { http_status: 410, html: page('Order closed', '<div class=\"card\">This order was cancelled.</div>') } }];\nconst date = String(b.date || '');\nconst today = new Date();\nconst errs = [];\nif (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || date < iso(today)) errs.push('Delivery date must be today or later.');\nconst qtys = po.items.map((it, i) => Number(b[`qty_${i}`]));\nqtys.forEach((v, i) => { if (!(v >= 0 && v <= po.items[i].stock_qty)) errs.push(`${po.items[i].item_code}: quantity must be between 0 and ${po.items[i].stock_qty}.`); });\nif (errs.length) return [{ json: { http_status: 400, html: page('Please check', `<div class=\"card warn\">${errs.map(esc).join('<br>')}</div><p><a href=\"${link(po.name)}\">Go back</a></p>`) } }];\n\nconst need = po.shivalik_need_date || po.schedule_date;\nconst late = date > need, shortLines = po.items.filter((it, i) => qtys[i] < it.stock_qty);\nconst wasConfirmed = (po.shivalik_confirmation_status || '').startsWith('Confirmed');\nconst status = (late || shortLines.length) ? 'Confirmed late' : (wasConfirmed ? 'Changed by supplier' : 'Confirmed on time');\nawait rupd('Purchase Order', po.name, { shivalik_supplier_confirmed_date: date, shivalik_confirmation_status: status });\nconst detail = po.items.map((it, i) => `${it.item_code} ${qtys[i]}/${it.stock_qty}`).join(', ');\nawait rcomment('Purchase Order', po.name, `N2: ${po.supplier} confirmed ${date} (need ${need}); qty ${detail}.${b.note ? ' Note: ' + b.note : ''}`);\n\nif (late || shortLines.length) {\n  const opts = await backupOptions(po, today);\n  const why = [late ? `date ${nice(date)} is after need ${nice(need)}` : '', shortLines.length ? `short: ${detail}` : ''].filter(Boolean).join('; ');\n  const text = [`\ud83d\udea8 ${po.supplier} confirmed ${po.name} LATE or SHORT`, why, '',\n    opts.length ? 'Backup options:' : 'No backup supplier on file for these items.',\n    ...opts.map(o => `\u2022 ${o.supplier}: ${o.item} ${o.qty} @ ${rs(o.rate)} = ${rs(o.total)}, arrives ${nice(o.arrives)} ${o.meets ? '\u2705 meets need' : '\u274c also late'}`),\n    '', 'You decide (R5):'].join('\\n');\n  const sups = [...new Set(opts.map(o => o.supplier))];\n  const kb = sups.map(s => [{ text: `\ud83d\udd01 Switch to ${s}`, callback_data: `n2s|${po.name}|${s}` }]).concat([[{ text: `\u23f3 Keep ${po.supplier}`, callback_data: `n2k|${po.name}` }]]);\n  for (const c of await chatsFor('Owner')) await tg('sendMessage', { chat_id: c, text, reply_markup: { inline_keyboard: kb } });\n}\nreturn [{ json: { http_status: 200, html: page('Thank you', `<div class=\"card\">Confirmation saved for <b>${esc(po.name)}</b>: delivery ${esc(date)}.<br>${esc(detail)}</div>`) } }];\n"
+   }
+  },
+  {
+   "id": "90d9ad4b-31f3-5991-97d1-804cf1bedcad",
+   "name": "Thank-you page",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    520,
+    1340
+   ],
+   "parameters": {
+    "respondWith": "text",
+    "responseBody": "={{ $json.html }}",
+    "options": {
+     "responseCode": "={{ $json.http_status }}",
+     "responseHeaders": {
+      "entries": [
+       {
+        "name": "Content-Type",
+        "value": "text/html; charset=utf-8"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "b4042b3f-a681-5547-b843-138e8ebc7532",
+   "name": "Note shivKeepAwake",
+   "type": "n8n-nodes-base.stickyNote",
+   "typeVersion": 1,
+   "position": [
+    -40,
+    1500
+   ],
+   "parameters": {
+    "content": "## Keep awake (Render free tier)\nKeep awake: pings itself every 10 min so Render's free tier never sleeps",
+    "width": 1340,
+    "height": 230,
+    "color": 1
+   }
+  },
+  {
+   "id": "1503bc89-93db-5f3c-ab55-d8f9febcb64b",
+   "name": "Every 10 minutes",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    1600
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "minutes",
+       "minutesInterval": 10
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "ce30fadd-82f2-5904-943c-c7ed986c2b54",
+   "name": "Ping own health URL",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    260,
+    1600
+   ],
+   "parameters": {
+    "jsCode": "// ---- shared helpers (prepended to every Code node by build_workflows.py) ----\n// Secrets come from n8n environment variables, never from the workflow file.\nconst ERP = $env.ERP_URL, AUTH = $env.ERP_AUTH, TG = $env.TELEGRAM_BOT_TOKEN;\nconst COMPANY = 'Shivalik Woodcraft Works', RM = 'Raw Material - S', FG = 'Finished Goods - S';\nconst H = this.helpers;\nconst erp = (method, path, body, qs) => H.httpRequest({\n  method, url: ERP + path, body, qs, json: true,\n  headers: { Authorization: AUTH, Accept: 'application/json', 'Content-Type': 'application/json' } });\nconst enc = encodeURIComponent;\nconst rget = async (dt, name) => (await erp('GET', `/api/resource/${enc(dt)}/${enc(name)}`)).data;\nconst rlist = async (dt, filters, fields = ['name'], extra = {}) => (await erp('GET', `/api/resource/${enc(dt)}`, undefined,\n  { filters: JSON.stringify(filters || []), fields: JSON.stringify(fields), limit_page_length: 500, ...extra })).data;\nconst rins = async (dt, doc) => (await erp('POST', `/api/resource/${enc(dt)}`, doc)).data;\nconst rupd = async (dt, name, doc) => (await erp('PUT', `/api/resource/${enc(dt)}/${enc(name)}`, doc)).data;\nconst rsubmit = async (dt, name) => (await erp('POST', '/api/method/frappe.client.submit', { doc: await rget(dt, name) })).message;\nconst rcomment = (dt, name, text) => rins('Comment', { comment_type: 'Comment', reference_doctype: dt, reference_name: name, content: text });\nconst tg = (method, body) => H.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${TG}/${method}`, body, json: true });\nconst iso = d => { d = new Date(d); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };\nconst wdAdd = (d, n) => { d = new Date(d); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) n--; } return d; }; // Mon-Sat\nconst nice = d => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });\nconst rs = n => '\u20b9' + Number(n).toLocaleString('en-IN');\nconst chatsFor = async role => {\n  const e = await rlist('Employee', [['shivalik_bot_role', '=', role], ['status', '=', 'Active']], ['employee_name', 'shivalik_telegram_id']);\n  const ids = e.map(x => x.shivalik_telegram_id).filter(Boolean);\n  const fallback = role === 'Owner' ? $env.OWNER_CHAT_ID : role === 'Supervisor' ? $env.SUPERVISOR_CHAT_ID : '';\n  if (ids.length) return ids;\n  if (fallback) return [fallback];\n  if ($env.DEMO_ROLE_SWITCH === 'on' && role !== 'Owner') return chatsFor('Owner'); // demo: owner's phone plays the role\n  return [];\n};\n// ---- end shared helpers ----\n\nawait H.httpRequest({ url: $env.PUBLIC_URL + '/healthz' });\nreturn [{ json: { ok: true, at: new Date().toISOString() } }];"
+   }
+  }
+ ],
+ "connections": {
+  "Distributor order (POST)": {
+   "main": [
+    [
+     {
+      "node": "Validate order + repeats",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Validate order + repeats": {
+   "main": [
+    [
+     {
+      "node": "Create draft order + material check (R1)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Create draft order + material check (R1)": {
+   "main": [
+    [
+     {
+      "node": "Ask owner on Telegram (R5)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Ask owner on Telegram (R5)": {
+   "main": [
+    [
+     {
+      "node": "Reply to distributor",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Status request (GET)": {
+   "main": [
+    [
+     {
+      "node": "Look up order",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Look up order": {
+   "main": [
+    [
+     {
+      "node": "Reply with status",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Telegram update": {
+   "main": [
+    [
+     {
+      "node": "Identify person + handle",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Every 5 minutes": {
+   "main": [
+    [
+     {
+      "node": "New POs -> signed link to owner",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Supplier opens link (GET)": {
+   "main": [
+    [
+     {
+      "node": "Build form",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Build form": {
+   "main": [
+    [
+     {
+      "node": "Show page",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Supplier submits (POST)": {
+   "main": [
+    [
+     {
+      "node": "Record + alert owner if late/short",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Record + alert owner if late/short": {
+   "main": [
+    [
+     {
+      "node": "Thank-you page",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Every 10 minutes": {
+   "main": [
+    [
+     {
+      "node": "Ping own health URL",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "active": false,
+ "settings": {
+  "executionOrder": "v1"
+ },
+ "pinData": {},
+ "tags": []
+}

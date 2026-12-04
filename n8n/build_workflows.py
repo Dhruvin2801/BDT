@@ -98,3 +98,29 @@ WF = {
 for wid, wf in WF.items():
     (OUT / f"{wid}.json").write_text(json.dumps(wf, indent=1), encoding="utf-8")
     print("wrote", OUT / f"{wid}.json")
+
+# ---- one combined map (for viewing / presentation; imported INACTIVE so it never clashes with the live workflows) ----
+NOTES = {
+    "shivN1orderIntake": ("N1 Distributor order intake: validate, draft order with NO date, material + capacity check, owner asked on Telegram (R1, R5)", 5),
+    "shivN1orderStatus": ("N1 Distributor status: date shown only after owner confirms (R1, R5)", 5),
+    "shivTelegramRouter": ("Telegram router: identifies people by Telegram ID (Employee record). Owner date decisions (N1), supplier switch (N2), artisan progress + supervisor approval (N3, R4)", 4),
+    "shivN2supplierLinks": ("N2 Every 5 min: new POs get a signed supplier link sent to the owner (R2)", 6),
+    "shivN2supplierPage": ("N2 Supplier opens the link: phone form, no login (R2)", 6),
+    "shivN2supplierSubmit": ("N2 Supplier confirms: on time recorded; late/short -> owner alert with backup supplier options (R2, R5)", 6),
+    "shivKeepAwake": ("Keep awake: pings itself every 10 min so Render's free tier never sleeps", 1),
+}
+nodes, conns = [], {}
+for row, (wid, wf) in enumerate(WF.items()):
+    y = row * 260
+    text, color = NOTES.get(wid, (wf["name"], 7))
+    nodes.append({"id": str(uuid.uuid5(uuid.NAMESPACE_URL, "note" + wid)), "name": f"Note {wid}", "type": "n8n-nodes-base.stickyNote",
+                  "typeVersion": 1, "position": [-40, y - 60],
+                  "parameters": {"content": f"## {wf['name']}\n{text}", "width": 1340, "height": 230, "color": color}})
+    for n in wf["nodes"]:
+        m = dict(n); m["position"] = [n["position"][0], y + 40]
+        nodes.append(m)
+    conns.update(wf["connections"])
+ALL = {"name": "Shivalik automation hub (all flows, overview - keep INACTIVE)", "nodes": nodes, "connections": conns,
+       "active": False, "settings": {"executionOrder": "v1"}, "pinData": {}, "tags": []}
+(D / "shivalik_all_flows_combined.json").write_text(json.dumps(ALL, indent=1), encoding="utf-8")
+print("wrote", D / "shivalik_all_flows_combined.json", f"({len(nodes)} nodes)")

@@ -23,6 +23,9 @@ const chatsFor = async role => {
   const e = await rlist('Employee', [['shivalik_bot_role', '=', role], ['status', '=', 'Active']], ['employee_name', 'shivalik_telegram_id']);
   const ids = e.map(x => x.shivalik_telegram_id).filter(Boolean);
   const fallback = role === 'Owner' ? $env.OWNER_CHAT_ID : role === 'Supervisor' ? $env.SUPERVISOR_CHAT_ID : '';
-  return ids.length ? ids : (fallback ? [fallback] : []);
+  if (ids.length) return ids;
+  if (fallback) return [fallback];
+  if ($env.DEMO_ROLE_SWITCH === 'on' && role !== 'Owner') return chatsFor('Owner'); // demo: owner's phone plays the role
+  return [];
 };
 // ---- end shared helpers ----

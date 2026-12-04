@@ -24,6 +24,7 @@ services:
       - OWNER_CHAT_ID=${OWNER_CHAT_ID}
       - SUPERVISOR_CHAT_ID=${SUPERVISOR_CHAT_ID}
       - TG_WEBHOOK_SECRET=${TG_WEBHOOK_SECRET}
+      - DEMO_ROLE_SWITCH=on
       - PUBLIC_URL=https://${NGROK_DOMAIN}
     volumes:
       - shivalik_n8n_data:/home/node/.n8n

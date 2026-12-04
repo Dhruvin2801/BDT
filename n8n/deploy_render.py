@@ -74,6 +74,11 @@ def main():
         wid = r.json()["id"]
         a = requests.post(f"{BASE}/api/v1/workflows/{wid}/activate", headers=H)
         print(("active  " if a.ok else f"NOT ACTIVE ({a.status_code} {a.text[:200]}) ") + wf["name"])
+    comb = json.loads((ROOT / "n8n" / "shivalik_all_flows_combined.json").read_text(encoding="utf-8"))
+    body = {k: comb[k] for k in ("name", "nodes", "connections")}; body["settings"] = {"executionOrder": "v1"}
+    r = (requests.put(f"{BASE}/api/v1/workflows/{existing[comb['name']]}", headers=H, data=json.dumps(body)) if comb["name"] in existing
+         else requests.post(f"{BASE}/api/v1/workflows", headers=H, data=json.dumps(body)))
+    print(("view-only " if r.ok else f"FAIL {r.status_code} {r.text[:200]} ") + comb["name"])
     if "--telegram" in sys.argv:
         r = requests.post(f"https://api.telegram.org/bot{env['TELEGRAM_BOT_TOKEN']}/setWebhook",
                           data={"url": f"{BASE}/webhook/tg", "secret_token": env["TG_WEBHOOK_SECRET"],
