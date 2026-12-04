@@ -19,12 +19,36 @@ const DEMO = $env.DEMO_ROLE_SWITCH === 'on';
 const store = $getWorkflowStaticData('global');
 store.asRole = store.asRole || {};
 const DEMO_EMP = { owner: 'E01', supervisor: 'E02', artisan: 'E05' };
+// ---------- role menus: every person sees only their own commands ----------
+const MENUS = {
+  Owner: ['👑 Owner menu', '/orders – orders waiting for your date decision', '/pending – job reports waiting for approval', '/date <order> <YYYY-MM-DD> – set a date yourself', '/menu – show this menu'],
+  Supervisor: ['🧑‍🔧 Supervisor menu', '/pending – job reports to approve or reject', '/jobs – all open jobs', '/menu – show this menu'],
+  Artisan: ['🪚 Artisan menu / कारीगर मेनू', '/jobs (/kaam) – my jobs, report how many done / मेरे काम', '/problem <job> <text> – report a problem / समस्या बताएं', '/menu – show this menu'],
+  Accountant: ['🧾 Accountant menu', '/menu – show this menu']
+};
+const BTNS = {
+  Owner: [[{ text: '📋 Orders to decide', callback_data: 'menu|orders' }, { text: '✅ Pending approvals', callback_data: 'menu|pending' }]],
+  Supervisor: [[{ text: '✅ Pending approvals', callback_data: 'menu|pending' }, { text: '📋 Open jobs', callback_data: 'n3list' }]],
+  Artisan: [[{ text: '📋 My jobs / मेरे काम', callback_data: 'n3list' }]],
+  Accountant: []
+};
+const showMenu = r => say((MENUS[r] || ['Menu', '/menu']).join('\n') + (DEMO ? '\n\n🎭 Demo: /as owner | /as supervisor | /as artisan' : ''),
+  { reply_markup: { inline_keyboard: BTNS[r] || [] } });
+const showPending = async () => {
+  const jobs = await rlist('Job Card', [['docstatus', '=', 0], ['shivalik_review_status', '=', 'Awaiting review']],
+    ['name', 'operation', 'production_item', 'for_quantity', 'shivalik_reported_qty', 'shivalik_reported_by']);
+  if (!jobs.length) { await say('✅ Nothing waiting for approval.'); return; }
+  for (const j of jobs) await say(`👷 ${j.shivalik_reported_by || ''} reports ${j.shivalik_reported_qty}/${j.for_quantity}\n${j.operation} · ${j.production_item} · ${j.name}`,
+    { reply_markup: { inline_keyboard: [[{ text: '✅ Approve', callback_data: `n3a|${j.name}|${j.shivalik_reported_qty}` }, { text: '❌ Reject', callback_data: `n3r|${j.name}|${j.shivalik_reported_qty}` }]] } });
+};
 if (DEMO && emp && emp.shivalik_bot_role === 'Owner' && text.startsWith('/as')) {
   const want = (text.split(/\s+/)[1] || '').toLowerCase();
   if (!DEMO_EMP[want]) { await say('Demo mode: /as owner | /as supervisor | /as artisan'); return [{ json: { route: 'demo-help' } }]; }
   store.asRole[from.id] = want === 'owner' ? undefined : want;
   const e = (await rlist('Employee', [['employee_number', '=', DEMO_EMP[want]]], ['employee_name', 'shivalik_bot_role', 'shivalik_workstation']))[0];
   await say(`🎭 Demo mode: you are now ${e.employee_name} (${e.shivalik_bot_role}${e.shivalik_workstation ? ', ' + e.shivalik_workstation : ''}).\nSend /as owner to switch back.`);
+  await showMenu(e.shivalik_bot_role);
+  if (e.shivalik_bot_role === 'Supervisor') await showPending();
   return [{ json: { route: 'demo-as', as: want } }];
 }
 if (DEMO && emp && emp.shivalik_bot_role === 'Owner' && store.asRole[from.id]) {
@@ -33,11 +57,22 @@ if (DEMO && emp && emp.shivalik_bot_role === 'Owner' && store.asRole[from.id]) {
 }
 
 if (text.startsWith('/start') || text === '/whoami') {
-  await say(emp ? `Namaste ${emp.employee_name} 🙏 You are registered as ${role}.`
+  await say(emp ? `Namaste ${emp.employee_name} 🙏 You are registered as ${role}.\nSend /menu to see what you can do.`
     : `Namaste! 🙏 Your Telegram ID is ${from.id}.\nAsk the supervisor to put it in your Employee record in ERPNext (field "Telegram user ID").`);
   return [{ json: { route: 'start', from: from.id } }];
 }
 if (!emp) { await say('You are not registered yet. Send /start to see your Telegram ID.'); return [{ json: { route: 'unregistered', from: from.id } }]; }
+if (text === '/menu' || text === '/help') { await showMenu(role); return [{ json: { route: 'menu' } }]; }
+if (text === '/pending' || (cb && cb.data === 'menu|pending')) {
+  if (role !== 'Supervisor' && role !== 'Owner') { await say('Only the supervisor approves progress (R4).'); return [{ json: { route: 'pending-denied' } }]; }
+  await showPending(); return [{ json: { route: 'pending' } }];
+}
+if (text === '/orders' || (cb && cb.data === 'menu|orders')) {
+  if (role !== 'Owner') { await say('Only the owner decides dates (R5).'); return [{ json: { route: 'orders-denied' } }]; }
+  const so = await rlist('Sales Order', [['docstatus', '=', 0], ['shivalik_promise_status', '=', 'Date suggested']], ['name', 'customer', 'shivalik_suggested_date']);
+  await say(so.length ? '📋 Waiting for your decision:\n' + so.map(s => `${s.name} · ${s.customer} · suggested ${s.shivalik_suggested_date}`).join('\n') + '\n\nUse the Confirm button on the order message, or /date <order> <YYYY-MM-DD>.' : '✅ No orders waiting for a date.');
+  return [{ json: { route: 'orders' } }];
+}
 
 // ---------- N1: owner confirms or changes the delivery date (R1, R5) ----------
 const confirmOrder = async (soName, date, how) => {
@@ -75,5 +110,5 @@ if (text.startsWith('/date')) {
 // ---------- later sections: N2 supplier decisions, N3 artisan progress, supervisor review ----------
 // @@HANDLERS@@
 
-await say('Commands: /start, /whoami, /jobs (काम)' + (role === 'Owner' ? ', /date <order> <YYYY-MM-DD>' : '') + (role === 'Artisan' ? ', /problem <job> <text>' : ''));
+await showMenu(role);
 return [{ json: { route: 'help' } }];
