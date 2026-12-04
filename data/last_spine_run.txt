@@ -1,0 +1,33 @@
+1. Distributor order arrives (Sales Order saved WITHOUT a delivery date)
+   PASS order saved as draft  (SAL-ORD-2026-00003)
+   PASS no date promised: order stays draft, date is only a provisional placeholder (R1)
+   PASS promise status = Awaiting material check
+2. Material + capacity check (R1) -> suggested date
+   PASS shortages match the case (boards 4, handles 10, large cartons 5)  ({'WD-01': 4.0, 'HW-01': 10.0, 'PK-02': 5.0})
+   PASS suggested date written to the order, still draft
+3. Owner confirms the date (R5) -> only now the order is submitted
+   PASS order submitted with the confirmed date  (2026-12-12)
+4. RFQ to S01 + S02, quotations compared, owner picks S02 with a reason (R2, R5); POs for handles and cartons
+   PASS S01 total = Rs 4,750 (MOQ 5), arrives after need date  ({'total': 4750.0, 'arrives': '2026-12-10'})
+   PASS S02 total = Rs 4,400, meets need date  ({'total': 4400.0, 'arrives': '2026-12-07'})
+   PASS PO to S02 for 4 boards, linked to its quotation, reason recorded  (PUR-ORD-2026-00010)
+   PASS POs raised for handles (S03) and large cartons (S05)
+5. Suppliers confirm their dates (N2 automates this link)
+   PASS all three POs have a supplier-confirmed date  ({'WD-01': 'Confirmed on time', 'HW-01': 'Confirmed late', 'PK-02': 'Confirmed on time'})
+6. Goods received: timber gets a batch + lot passport + moisture inspection (R3)
+   PASS raw stock now covers the order (boards 12, handles 140, large cartons 95)  ({'WD-01': 12.0, 'HW-01': 140.0, 'PK-02': 95.0})
+   PASS new timber lot WD01-S02-261204 holds 4 boards with moisture 10.5% recorded  ({'WD01-S01-261110': 8.0, 'WD01-S02-261204': 4.0})
+7. Work orders, material issue (batches move with the boards), job cards, QC, finished goods
+   PASS work order MFG-WO-2026-00006 carries 7 operations from the BOM routing
+   PASS work order MFG-WO-2026-00007 carries 7 operations from the BOM routing
+   PASS finished goods: TR-02 49 good + 1 rejected, HK-01 30  ({'TR-02 FG': 49.0, 'TR-02 REJ': 1.0, 'HK-01': 30.0})
+   PASS all boards consumed (0 left), work orders completed
+   PASS 14 job cards completed (incl. drying as waiting time)
+8. Delivery Note (partial: 49 trays), Sales Invoice same day, payment
+   PASS 49 trays + 30 key holders delivered; 1 tray still open on the order  (98.8% delivered)
+   PASS invoice raised the same day as dispatch  (SINV-26-00002)
+   PASS invoice paid  (Rs 41,420)
+9. Traceability (R3): which timber lots are inside the delivered trays?
+   PASS trays trace to both timber lots (opening S01 lot + new S02 lot)  ({'WD01-S02-261204', 'WD01-S01-261110'})
+   PASS trays used 10 boards in total
+ALL 23 CHECKS PASSED

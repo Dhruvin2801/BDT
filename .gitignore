@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 n8n-data/
 BDTShivalik/
+data/demo_state.json
