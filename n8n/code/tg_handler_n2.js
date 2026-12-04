@@ -19,9 +19,9 @@ if (cb && /^n2[sk]\|/.test(cb.data || '')) {
   }
   if (!items.length) { await say(`${sup} has no price on file for these items.`); return [{ json: { route: 'n2-noprice' } }]; }
   const npo = await rins('Purchase Order', { supplier: sup, company: COMPANY, transaction_date: iso(new Date()),
-    schedule_date: items.map(i => i.schedule_date).sort().pop(), shivalik_need_date: po.shivalik_need_date,
+    schedule_date: items.map(i => i.schedule_date).sort().pop(), shivalik_need_date: po.shivalik_need_date || po.schedule_date,
     shivalik_confirmation_status: 'Not sent', items,
-    shivalik_choice_reason: `Owner ${emp.employee_name} switched from ${po.supplier} (${poName}) because it confirmed ${po.shivalik_supplier_confirmed_date} against need ${po.shivalik_need_date}.` });
+    shivalik_choice_reason: `Owner ${emp.employee_name} switched from ${po.supplier} (${poName}) because it confirmed ${po.shivalik_supplier_confirmed_date} against need ${po.shivalik_need_date || po.schedule_date}.` });
   await rcomment('Purchase Order', poName, `N2: owner switched to ${sup}; draft ${npo.name} created. Close this PO once ${sup} confirms.`);
   await say(`🔁 Draft ${npo.name} created for ${sup} (${items.map(i => `${i.item_code} ${i.qty}`).join(', ')}).\nSubmit it in ERPNext; its supplier link will come to you automatically.\n${ERP}/app/purchase-order/${npo.name}`);
   return [{ json: { route: 'n2-switch', new_po: npo.name } }];
