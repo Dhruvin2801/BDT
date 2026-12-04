@@ -2,6 +2,19 @@
 const jobLabel = j => `${j.operation} · ${j.production_item} (${j.shivalik_reported_qty || 0}/${j.for_quantity})`;
 const nowStr = d => `${iso(d)} ${d.toTimeString().slice(0, 8)}`;
 if (text === '/jobs' || text === '/kaam' || (cb && cb.data === 'n3list')) {
+  if (role !== 'Artisan') {
+    const all = await rlist('Job Card', [['docstatus', '!=', 2]], ['name', 'operation', 'production_item', 'for_quantity', 'total_completed_qty', 'shivalik_reported_qty', 'shivalik_review_status', 'shivalik_problem', 'work_order', 'docstatus', 'sequence_id'], { order_by: 'work_order asc, sequence_id asc' });
+    const wos = [...new Set(all.map(j => j.work_order))];
+    const icon = j => j.docstatus === 1 ? '✅' : j.shivalik_problem ? '⚠️' : j.shivalik_review_status === 'Awaiting review' ? '🕒' : (j.total_completed_qty || 0) > 0 ? '🔨' : '⬜';
+    const lines = ['🏭 Shop floor now (✅ done · 🔨 in progress · 🕒 waiting your approval · ⚠️ problem · ⬜ not started)'];
+    for (const w of wos) {
+      const js = all.filter(j => j.work_order === w);
+      lines.push('', `${js[0].production_item} × ${js[0].for_quantity} (${w})`);
+      for (const j of js) lines.push(`${icon(j)} ${j.operation}: ${j.total_completed_qty || 0}/${j.for_quantity}`);
+    }
+    await say(lines.join('\n'), { reply_markup: { inline_keyboard: [[{ text: '✅ Pending approvals', callback_data: 'menu|pending' }]] } });
+    return [{ json: { route: 'n3-overview' } }];
+  }
   const ws = (await rget('Employee', emp.name)).shivalik_workstation;
   const filt = [['docstatus', '=', 0], ['status', '!=', 'Completed']];
   if (role === 'Artisan' && ws) filt.push(['workstation', '=', ws]);
@@ -13,6 +26,7 @@ if (text === '/jobs' || text === '/kaam' || (cb && cb.data === 'n3list')) {
   return [{ json: { route: 'n3-list', count: jobs.length } }];
 }
 if (cb && (cb.data || '').startsWith('n3j|')) {
+  if (role !== 'Artisan') { await say('Only artisans report progress. Use /pending to approve.'); return [{ json: { route: 'n3-not-artisan' } }]; }
   const jc = await rget('Job Card', cb.data.split('|')[1]);
   const t = jc.for_quantity, done = jc.shivalik_reported_qty || 0;
   const steps = [...new Set([0.25, 0.5, 0.75, 1].map(f => Math.round(t * f)))].filter(q => q > done && q > 0);
@@ -34,7 +48,8 @@ if (cb && (cb.data || '').startsWith('n3q|')) {
   catch (e) { await say(`❌ Not saved / दर्ज नहीं हुआ: ${erpMsg(e)}`); return [{ json: { route: 'n3-erp-refused', err: erpMsg(e) } }]; }
   await rcomment('Job Card', jcName, `N3: ${emp.employee_name} reported ${q}/${jc.for_quantity} done (cumulative) via Telegram.`);
   for (const c of await chatsFor('Supervisor'))
-    await tg('sendMessage', { chat_id: c, text: `👷 ${emp.employee_name} reports ${q}/${jc.for_quantity} done\n${jc.operation} · ${jc.production_item} · ${jc.work_order}\nNothing is posted until you approve (R4).`,
+    if (String(c) === String(chat)) await say('🎭 Demo: the supervisor gets this on their own phone. Send /as supervisor to approve it.');
+    else await tg('sendMessage', { chat_id: c, text: `👷 ${emp.employee_name} reports ${q}/${jc.for_quantity} done\n${jc.operation} · ${jc.production_item} · ${jc.work_order}\nNothing is posted until you approve (R4).`,
       reply_markup: { inline_keyboard: [[{ text: '✅ Approve', callback_data: `n3a|${jcName}|${q}` }, { text: '❌ Reject', callback_data: `n3r|${jcName}|${q}` }]] } });
   await say(`Sent to supervisor ✅ ${q}/${jc.for_quantity}\nसुपरवाइज़र को भेजा गया।`);
   return [{ json: { route: 'n3-report', jc: jcName, q } }];

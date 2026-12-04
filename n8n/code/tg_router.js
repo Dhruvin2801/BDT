@@ -38,7 +38,7 @@ const showPending = async () => {
   const jobs = await rlist('Job Card', [['docstatus', '=', 0], ['shivalik_review_status', '=', 'Awaiting review']],
     ['name', 'operation', 'production_item', 'for_quantity', 'shivalik_reported_qty', 'shivalik_reported_by']);
   if (!jobs.length) { await say('✅ Nothing waiting for approval.'); return; }
-  for (const j of jobs) await say(`👷 ${j.shivalik_reported_by || ''} reports ${j.shivalik_reported_qty}/${j.for_quantity}\n${j.operation} · ${j.production_item} · ${j.name}`,
+  for (const j of jobs) await say(`👷 ${(j.shivalik_reported_by || '').replace(/\s*\(.*\)$/, '')} reports ${j.shivalik_reported_qty}/${j.for_quantity}\n${j.operation} · ${j.production_item} · ${j.name}`,
     { reply_markup: { inline_keyboard: [[{ text: '✅ Approve', callback_data: `n3a|${j.name}|${j.shivalik_reported_qty}` }, { text: '❌ Reject', callback_data: `n3r|${j.name}|${j.shivalik_reported_qty}` }]] } });
 };
 if (DEMO && emp && emp.shivalik_bot_role === 'Owner' && text.startsWith('/as')) {
