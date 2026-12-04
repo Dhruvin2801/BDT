@@ -391,13 +391,202 @@
    }
   },
   {
+   "id": "2c7cc642-22e0-5e46-abf0-7920557165b1",
+   "name": "Note shivPA1mobileJobs",
+   "type": "n8n-nodes-base.stickyNote",
+   "typeVersion": 1,
+   "position": [
+    -40,
+    1500
+   ],
+   "parameters": {
+    "content": "## PA1 Mobile app: assigned jobs (Power Automate -> n8n)\nPA1 Power Apps -> Power Automate -> n8n: operator's open job cards (structured reply)",
+    "width": 1340,
+    "height": 230,
+    "color": 3
+   }
+  },
+  {
+   "id": "f200b98c-3731-5317-8afd-9f0ac4ca38f8",
+   "name": "Power Automate asks for jobs (POST)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    1600
+   ],
+   "webhookId": "2a37a525-0f4a-5c14-b266-73669ef60de8",
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "mobile-jobs",
+    "responseMode": "responseNode",
+    "options": {}
+   }
+  },
+  {
+   "id": "3282127a-9c24-5a54-ba0b-5046ffe0bbdc",
+   "name": "Map user -> Employee, list open job cards",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    260,
+    1600
+   ],
+   "parameters": {
+    "jsCode": "// ---- shared helpers (prepended to every Code node by build_workflows.py) ----\n// Secrets come from n8n environment variables, never from the workflow file.\nconst ERP = $env.ERP_URL, AUTH = $env.ERP_AUTH, TG = $env.TELEGRAM_BOT_TOKEN;\nconst COMPANY = 'Shivalik Woodcraft Works', RM = 'Raw Material - S', FG = 'Finished Goods - S';\nconst H = this.helpers;\nconst erp = (method, path, body, qs) => H.httpRequest({\n  method, url: ERP + path, body, qs, json: true,\n  headers: { Authorization: AUTH, Accept: 'application/json', 'Content-Type': 'application/json' } });\nconst enc = encodeURIComponent;\nconst rget = async (dt, name) => (await erp('GET', `/api/resource/${enc(dt)}/${enc(name)}`)).data;\nconst rlist = async (dt, filters, fields = ['name'], extra = {}) => (await erp('GET', `/api/resource/${enc(dt)}`, undefined,\n  { filters: JSON.stringify(filters || []), fields: JSON.stringify(fields), limit_page_length: 500, ...extra })).data;\nconst rins = async (dt, doc) => (await erp('POST', `/api/resource/${enc(dt)}`, doc)).data;\nconst rupd = async (dt, name, doc) => (await erp('PUT', `/api/resource/${enc(dt)}/${enc(name)}`, doc)).data;\nconst rsubmit = async (dt, name) => (await erp('POST', '/api/method/frappe.client.submit', { doc: await rget(dt, name) })).message;\nconst rcomment = (dt, name, text) => rins('Comment', { comment_type: 'Comment', reference_doctype: dt, reference_name: name, content: text });\nconst tg = (method, body) => H.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${TG}/${method}`, body, json: true });\nconst iso = d => { d = new Date(d); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };\nconst wdAdd = (d, n) => { d = new Date(d); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) n--; } return d; }; // Mon-Sat\nconst nice = d => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });\nconst rs = n => '\u20b9' + Number(n).toLocaleString('en-IN');\nconst chatsFor = async role => {\n  const e = await rlist('Employee', [['shivalik_bot_role', '=', role], ['status', '=', 'Active']], ['employee_name', 'shivalik_telegram_id']);\n  const ids = e.map(x => x.shivalik_telegram_id).filter(Boolean);\n  const fallback = role === 'Owner' ? $env.OWNER_CHAT_ID : role === 'Supervisor' ? $env.SUPERVISOR_CHAT_ID : '';\n  if (ids.length) return ids;\n  if (fallback) return [fallback];\n  if ($env.DEMO_ROLE_SWITCH === 'on' && role !== 'Owner') return chatsFor('Owner'); // demo: owner's phone plays the role\n  return [];\n};\n// ---- end shared helpers ----\n\n// ---- mobile API helpers (Power Apps -> Power Automate -> n8n -> ERPNext) ----\nconst mreq = $input.first().json;\nconst mbody = mreq.body || {};\nconst mauth = (mreq.headers || {})['x-api-key'] === ($env.MOBILE_API_KEY || $env.N1_API_KEY);\nconst findEmp = async b => {\n  const id = (b.employee || '').trim(), mail = (b.email || '').trim().toLowerCase();\n  const f = ['name', 'employee_name', 'shivalik_bot_role', 'shivalik_workstation', 'company_email', 'personal_email', 'status'];\n  if (id) return (await rlist('Employee', [['name', '=', id]], f))[0];\n  if (!mail) return null;\n  const all = await rlist('Employee', [['status', '=', 'Active']], f);\n  return all.find(e => [e.company_email, e.personal_email].some(x => (x || '').toLowerCase() === mail));\n};\nconst out = (http_status, response) => [{ json: { http_status, response } }];\n\n// PA1: list the assigned jobs for the signed-in operator (same rule as Telegram /jobs: artisans see their workstation only).\nif (!mauth) return out(401, { status: 'error', message: 'Invalid or missing x-api-key header' });\nconst emp = await findEmp(mbody);\nif (!emp) return out(403, { status: 'error', message: 'This user is not mapped to an active Employee in ERPNext' });\nconst filt = [['docstatus', '=', 0], ['status', '!=', 'Completed']];\nif (emp.shivalik_bot_role === 'Artisan' && emp.shivalik_workstation) filt.push(['workstation', '=', emp.shivalik_workstation]);\nconst jobs = await rlist('Job Card', filt, ['name', 'operation', 'workstation', 'production_item', 'for_quantity',\n  'shivalik_reported_qty', 'shivalik_review_status', 'work_order'], { order_by: 'creation asc' });\nreturn out(200, { status: 'ok', message: `${jobs.length} open job(s) for ${emp.employee_name}`, employee: emp.name,\n  employee_name: emp.employee_name, role: emp.shivalik_bot_role || '',\n  jobs: jobs.map(j => ({ job_card: j.name, operation: j.operation, workstation: j.workstation, item: j.production_item,\n    target_qty: j.for_quantity, reported_qty: j.shivalik_reported_qty || 0, review_status: j.shivalik_review_status || '',\n    work_order: j.work_order })) });\n"
+   }
+  },
+  {
+   "id": "4873c0ff-8af1-511d-b4ce-0e7082fdd426",
+   "name": "Reply to Power Automate",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    520,
+    1600
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify($json.response) }}",
+    "options": {
+     "responseCode": "={{ $json.http_status }}"
+    }
+   }
+  },
+  {
+   "id": "3181810c-b594-5f78-b714-f176cf4eb2e2",
+   "name": "Note shivPA2mobileProgress",
+   "type": "n8n-nodes-base.stickyNote",
+   "typeVersion": 1,
+   "position": [
+    -40,
+    1760
+   ],
+   "parameters": {
+    "content": "## PA2 Mobile app: submit progress (R4)\nPA2 Power Apps -> Power Automate -> n8n: cumulative progress; supervisor approves on Telegram before posting (R4)",
+    "width": 1340,
+    "height": 230,
+    "color": 3
+   }
+  },
+  {
+   "id": "ee36d6b6-4439-55c8-ade5-3635f72d7726",
+   "name": "Power Automate sends progress (POST)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    1860
+   ],
+   "webhookId": "4a9456b0-d1ae-528f-935d-c9cbc328dc48",
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "mobile-progress",
+    "responseMode": "responseNode",
+    "options": {}
+   }
+  },
+  {
+   "id": "6bf93795-432d-5284-81cb-c71fd826c99e",
+   "name": "Record report, ask supervisor (R4)",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    260,
+    1860
+   ],
+   "parameters": {
+    "jsCode": "// ---- shared helpers (prepended to every Code node by build_workflows.py) ----\n// Secrets come from n8n environment variables, never from the workflow file.\nconst ERP = $env.ERP_URL, AUTH = $env.ERP_AUTH, TG = $env.TELEGRAM_BOT_TOKEN;\nconst COMPANY = 'Shivalik Woodcraft Works', RM = 'Raw Material - S', FG = 'Finished Goods - S';\nconst H = this.helpers;\nconst erp = (method, path, body, qs) => H.httpRequest({\n  method, url: ERP + path, body, qs, json: true,\n  headers: { Authorization: AUTH, Accept: 'application/json', 'Content-Type': 'application/json' } });\nconst enc = encodeURIComponent;\nconst rget = async (dt, name) => (await erp('GET', `/api/resource/${enc(dt)}/${enc(name)}`)).data;\nconst rlist = async (dt, filters, fields = ['name'], extra = {}) => (await erp('GET', `/api/resource/${enc(dt)}`, undefined,\n  { filters: JSON.stringify(filters || []), fields: JSON.stringify(fields), limit_page_length: 500, ...extra })).data;\nconst rins = async (dt, doc) => (await erp('POST', `/api/resource/${enc(dt)}`, doc)).data;\nconst rupd = async (dt, name, doc) => (await erp('PUT', `/api/resource/${enc(dt)}/${enc(name)}`, doc)).data;\nconst rsubmit = async (dt, name) => (await erp('POST', '/api/method/frappe.client.submit', { doc: await rget(dt, name) })).message;\nconst rcomment = (dt, name, text) => rins('Comment', { comment_type: 'Comment', reference_doctype: dt, reference_name: name, content: text });\nconst tg = (method, body) => H.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${TG}/${method}`, body, json: true });\nconst iso = d => { d = new Date(d); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };\nconst wdAdd = (d, n) => { d = new Date(d); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) n--; } return d; }; // Mon-Sat\nconst nice = d => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });\nconst rs = n => '\u20b9' + Number(n).toLocaleString('en-IN');\nconst chatsFor = async role => {\n  const e = await rlist('Employee', [['shivalik_bot_role', '=', role], ['status', '=', 'Active']], ['employee_name', 'shivalik_telegram_id']);\n  const ids = e.map(x => x.shivalik_telegram_id).filter(Boolean);\n  const fallback = role === 'Owner' ? $env.OWNER_CHAT_ID : role === 'Supervisor' ? $env.SUPERVISOR_CHAT_ID : '';\n  if (ids.length) return ids;\n  if (fallback) return [fallback];\n  if ($env.DEMO_ROLE_SWITCH === 'on' && role !== 'Owner') return chatsFor('Owner'); // demo: owner's phone plays the role\n  return [];\n};\n// ---- end shared helpers ----\n\n// ---- mobile API helpers (Power Apps -> Power Automate -> n8n -> ERPNext) ----\nconst mreq = $input.first().json;\nconst mbody = mreq.body || {};\nconst mauth = (mreq.headers || {})['x-api-key'] === ($env.MOBILE_API_KEY || $env.N1_API_KEY);\nconst findEmp = async b => {\n  const id = (b.employee || '').trim(), mail = (b.email || '').trim().toLowerCase();\n  const f = ['name', 'employee_name', 'shivalik_bot_role', 'shivalik_workstation', 'company_email', 'personal_email', 'status'];\n  if (id) return (await rlist('Employee', [['name', '=', id]], f))[0];\n  if (!mail) return null;\n  const all = await rlist('Employee', [['status', '=', 'Active']], f);\n  return all.find(e => [e.company_email, e.personal_email].some(x => (x || '').toLowerCase() === mail));\n};\nconst out = (http_status, response) => [{ json: { http_status, response } }];\n\n// PA2: operator submits cumulative progress (or a problem). Nothing is posted to ERP time logs until the supervisor approves (R4).\nif (!mauth) return out(401, { status: 'error', message: 'Invalid or missing x-api-key header' });\nconst emp = await findEmp(mbody);\nif (!emp) return out(403, { status: 'error', message: 'This user is not mapped to an active Employee in ERPNext' });\nconst jcName = String(mbody.job_card || ''), q = Number(mbody.qty), problem = String(mbody.problem || '').trim();\nlet jc;\ntry { jc = await rget('Job Card', jcName); } catch (e) { return out(404, { status: 'error', message: `Job card ${jcName} not found` }); }\nif (jc.docstatus !== 0) return out(409, { status: 'error', message: 'This job is already closed' });\nif (emp.shivalik_bot_role === 'Artisan' && emp.shivalik_workstation && jc.workstation !== emp.shivalik_workstation)\n  return out(403, { status: 'error', message: 'This job is not at your workstation' });\nconst sups = await chatsFor('Supervisor');\nif (problem) {\n  await rupd('Job Card', jcName, { shivalik_problem: problem });\n  await rcomment('Job Card', jcName, `Mobile app: ${emp.employee_name} reported a problem: ${problem}`);\n  for (const c of sups) await tg('sendMessage', { chat_id: c, text: `\u26a0\ufe0f Problem (mobile app) from ${emp.employee_name}\\n${jc.operation} \u00b7 ${jc.production_item} \u00b7 ${jcName}\\n${problem}` });\n  if (!(q > 0)) return out(200, { status: 'ok', message: 'Problem sent to supervisor' });\n}\nif (!(q > 0) || q > jc.for_quantity) return out(400, { status: 'error', message: `Quantity must be between 1 and ${jc.for_quantity} (cumulative total done)` });\nif (q <= (jc.shivalik_reported_qty || 0)) return out(409, { status: 'error', message: `Already reported ${jc.shivalik_reported_qty}. Counts are cumulative, nothing added.` });\nawait rupd('Job Card', jcName, { shivalik_reported_qty: q, shivalik_reported_by: `${emp.employee_name} (mobile app)`, shivalik_review_status: 'Awaiting review' });\nawait rcomment('Job Card', jcName, `PA2: ${emp.employee_name} reported ${q}/${jc.for_quantity} done (cumulative) via the Power Apps mobile app.`);\nfor (const c of sups)\n  await tg('sendMessage', { chat_id: c, text: `\ud83d\udcf1 ${emp.employee_name} reports ${q}/${jc.for_quantity} done (mobile app)\\n${jc.operation} \u00b7 ${jc.production_item} \u00b7 ${jc.work_order}\\nNothing is posted until you approve (R4).`,\n    reply_markup: { inline_keyboard: [[{ text: '\u2705 Approve', callback_data: `n3a|${jcName}|${q}` }, { text: '\u274c Reject', callback_data: `n3r|${jcName}|${q}` }]] } });\nreturn out(200, { status: 'ok', message: `Sent to supervisor: ${q}/${jc.for_quantity}`, job_card: jcName, reported_qty: q, review_status: 'Awaiting review' });\n"
+   }
+  },
+  {
+   "id": "e24ebf85-3f30-5bbb-8171-9efcf637a3b0",
+   "name": "Reply to Power Automate (progress)",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    520,
+    1860
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify($json.response) }}",
+    "options": {
+     "responseCode": "={{ $json.http_status }}"
+    }
+   }
+  },
+  {
+   "id": "b1c4aa86-0349-5b49-94b1-466db7637b9c",
+   "name": "Note shivN5ownerDigest",
+   "type": "n8n-nodes-base.stickyNote",
+   "typeVersion": 1,
+   "position": [
+    -40,
+    2020
+   ],
+   "parameters": {
+    "content": "## N5 Owner morning digest (called by Make.com at 09:00)\nN5 Make.com schedules 09:00; n8n counts orders, POs, job reports, receivables ageing and sends the owner digest (R5)",
+    "width": 1340,
+    "height": 230,
+    "color": 2
+   }
+  },
+  {
+   "id": "9431aff7-2fb5-559f-bb57-23dd6f5f49fd",
+   "name": "Make.com 09:00 trigger (GET)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    2120
+   ],
+   "webhookId": "60a4c466-4b5d-55ca-9eb1-5b0da7b16f12",
+   "parameters": {
+    "httpMethod": "GET",
+    "path": "n5-digest",
+    "responseMode": "responseNode",
+    "options": {}
+   }
+  },
+  {
+   "id": "e0f5703d-ef35-59d6-b623-7aad28c54438",
+   "name": "Count orders, POs, jobs, receivables; Telegram owner",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    260,
+    2120
+   ],
+   "parameters": {
+    "jsCode": "// ---- shared helpers (prepended to every Code node by build_workflows.py) ----\n// Secrets come from n8n environment variables, never from the workflow file.\nconst ERP = $env.ERP_URL, AUTH = $env.ERP_AUTH, TG = $env.TELEGRAM_BOT_TOKEN;\nconst COMPANY = 'Shivalik Woodcraft Works', RM = 'Raw Material - S', FG = 'Finished Goods - S';\nconst H = this.helpers;\nconst erp = (method, path, body, qs) => H.httpRequest({\n  method, url: ERP + path, body, qs, json: true,\n  headers: { Authorization: AUTH, Accept: 'application/json', 'Content-Type': 'application/json' } });\nconst enc = encodeURIComponent;\nconst rget = async (dt, name) => (await erp('GET', `/api/resource/${enc(dt)}/${enc(name)}`)).data;\nconst rlist = async (dt, filters, fields = ['name'], extra = {}) => (await erp('GET', `/api/resource/${enc(dt)}`, undefined,\n  { filters: JSON.stringify(filters || []), fields: JSON.stringify(fields), limit_page_length: 500, ...extra })).data;\nconst rins = async (dt, doc) => (await erp('POST', `/api/resource/${enc(dt)}`, doc)).data;\nconst rupd = async (dt, name, doc) => (await erp('PUT', `/api/resource/${enc(dt)}/${enc(name)}`, doc)).data;\nconst rsubmit = async (dt, name) => (await erp('POST', '/api/method/frappe.client.submit', { doc: await rget(dt, name) })).message;\nconst rcomment = (dt, name, text) => rins('Comment', { comment_type: 'Comment', reference_doctype: dt, reference_name: name, content: text });\nconst tg = (method, body) => H.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${TG}/${method}`, body, json: true });\nconst iso = d => { d = new Date(d); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };\nconst wdAdd = (d, n) => { d = new Date(d); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) n--; } return d; }; // Mon-Sat\nconst nice = d => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });\nconst rs = n => '\u20b9' + Number(n).toLocaleString('en-IN');\nconst chatsFor = async role => {\n  const e = await rlist('Employee', [['shivalik_bot_role', '=', role], ['status', '=', 'Active']], ['employee_name', 'shivalik_telegram_id']);\n  const ids = e.map(x => x.shivalik_telegram_id).filter(Boolean);\n  const fallback = role === 'Owner' ? $env.OWNER_CHAT_ID : role === 'Supervisor' ? $env.SUPERVISOR_CHAT_ID : '';\n  if (ids.length) return ids;\n  if (fallback) return [fallback];\n  if ($env.DEMO_ROLE_SWITCH === 'on' && role !== 'Owner') return chatsFor('Owner'); // demo: owner's phone plays the role\n  return [];\n};\n// ---- end shared helpers ----\n\n// N5: owner's morning digest. Triggered at 09:00 IST by Make.com (GET /webhook/n5-digest?send=1); returns the numbers as JSON too (R5: owner decides).\nconst req = $input.first().json, q = req.query || {};\nif ((req.headers || {})['x-api-key'] !== ($env.MOBILE_API_KEY || $env.N1_API_KEY)) return [{ json: { http_status: 401, response: { error: 'Invalid or missing x-api-key header' } } }];\nconst today = iso(new Date());\nconst waitOwner = await rlist('Sales Order', [['docstatus', '=', 0], ['shivalik_promise_status', '=', 'Date suggested']], ['name', 'customer']);\nconst openSO = await rlist('Sales Order', [['docstatus', '=', 1], ['status', 'not in', ['Completed', 'Closed']]], ['name', 'customer', 'delivery_date', 'per_delivered']);\nconst lateSO = openSO.filter(s => s.delivery_date < today);\nconst dueSoon = openSO.filter(s => s.delivery_date >= today && s.delivery_date <= iso(wdAdd(new Date(), 3)));\nconst openPO = await rlist('Purchase Order', [['docstatus', '=', 1], ['status', 'not in', ['Completed', 'Closed']], ['per_received', '<', 100]],\n  ['name', 'supplier', 'schedule_date', 'shivalik_confirmation_status']);\nconst unconfirmed = openPO.filter(p => (p.shivalik_confirmation_status || '') !== 'Confirmed on time');\nconst latePO = openPO.filter(p => p.schedule_date < today);\nconst review = await rlist('Job Card', [['docstatus', '=', 0], ['shivalik_review_status', '=', 'Awaiting review']], ['name']);\nconst problems = await rlist('Job Card', [['docstatus', '=', 0], ['shivalik_problem', 'is', 'set']], ['name']);\nconst inv = await rlist('Sales Invoice', [['docstatus', '=', 1], ['outstanding_amount', '>', 0]], ['name', 'customer', 'due_date', 'posting_date', 'outstanding_amount']);\nconst age = d => Math.floor((new Date(today) - new Date(d)) / 864e5);\nconst recv = inv.reduce((a, i) => a + i.outstanding_amount, 0);\nconst over45 = inv.filter(i => age(i.posting_date) > 45);\nconst over15 = inv.filter(i => age(i.posting_date) > 15 && age(i.posting_date) <= 45);\nconst d = { date: today, orders_waiting_owner: waitOwner.length, open_orders: openSO.length, late_orders: lateSO.length,\n  due_in_3_days: dueSoon.length, open_pos: openPO.length, pos_unconfirmed: unconfirmed.length, pos_late: latePO.length,\n  jobs_awaiting_review: review.length, jobs_with_problem: problems.length, receivables: recv,\n  invoices_15_45_days: over15.length, invoices_over_45_days: over45.length };\nconst lines = [`\u2600\ufe0f Good morning \u2014 Shivalik digest ${nice(today)}`, '',\n  `\ud83e\uddfe Orders: ${d.open_orders} open \u00b7 ${d.late_orders} late \u00b7 ${d.due_in_3_days} due in 3 days`,\n  `\u23f3 Waiting for YOUR date decision: ${d.orders_waiting_owner}${waitOwner.length ? ' (' + waitOwner.map(s => s.name).join(', ') + ')' : ''}`,\n  `\ud83d\ude9a Purchase orders: ${d.open_pos} open \u00b7 ${d.pos_unconfirmed} not confirmed \u00b7 ${d.pos_late} late`,\n  `\ud83d\udc77 Job reports to approve: ${d.jobs_awaiting_review} \u00b7 problems: ${d.jobs_with_problem}`,\n  `\ud83d\udcb0 To collect: ${rs(recv)} \u00b7 15\u201345 days: ${d.invoices_15_45_days} \u00b7 over 45 days (MSMED interest risk): ${d.invoices_over_45_days}`];\nif (lateSO.length) lines.push('', '\u26a0\ufe0f Late: ' + lateSO.map(s => `${s.name} (${s.customer})`).join(', '));\nconst text = lines.join('\\n');\nif (q.send === '1') for (const c of await chatsFor('Owner')) await tg('sendMessage', { chat_id: c, text });\nreturn [{ json: { http_status: 200, response: { ...d, text, sent: q.send === '1' } } }];\n"
+   }
+  },
+  {
+   "id": "09791815-39d2-52a6-960a-483e6cca3166",
+   "name": "Reply to Make.com",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    520,
+    2120
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify($json.response) }}",
+    "options": {
+     "responseCode": "={{ $json.http_status }}"
+    }
+   }
+  },
+  {
    "id": "b4042b3f-a681-5547-b843-138e8ebc7532",
    "name": "Note shivKeepAwake",
    "type": "n8n-nodes-base.stickyNote",
    "typeVersion": 1,
    "position": [
     -40,
-    1500
+    2280
    ],
    "parameters": {
     "content": "## Keep awake (Render free tier)\nKeep awake: pings itself every 10 min so Render's free tier never sleeps",
@@ -413,7 +602,7 @@
    "typeVersion": 1.2,
    "position": [
     0,
-    1600
+    2380
    ],
    "parameters": {
     "rule": {
@@ -433,7 +622,7 @@
    "typeVersion": 2,
    "position": [
     260,
-    1600
+    2380
    ],
    "parameters": {
     "jsCode": "// ---- shared helpers (prepended to every Code node by build_workflows.py) ----\n// Secrets come from n8n environment variables, never from the workflow file.\nconst ERP = $env.ERP_URL, AUTH = $env.ERP_AUTH, TG = $env.TELEGRAM_BOT_TOKEN;\nconst COMPANY = 'Shivalik Woodcraft Works', RM = 'Raw Material - S', FG = 'Finished Goods - S';\nconst H = this.helpers;\nconst erp = (method, path, body, qs) => H.httpRequest({\n  method, url: ERP + path, body, qs, json: true,\n  headers: { Authorization: AUTH, Accept: 'application/json', 'Content-Type': 'application/json' } });\nconst enc = encodeURIComponent;\nconst rget = async (dt, name) => (await erp('GET', `/api/resource/${enc(dt)}/${enc(name)}`)).data;\nconst rlist = async (dt, filters, fields = ['name'], extra = {}) => (await erp('GET', `/api/resource/${enc(dt)}`, undefined,\n  { filters: JSON.stringify(filters || []), fields: JSON.stringify(fields), limit_page_length: 500, ...extra })).data;\nconst rins = async (dt, doc) => (await erp('POST', `/api/resource/${enc(dt)}`, doc)).data;\nconst rupd = async (dt, name, doc) => (await erp('PUT', `/api/resource/${enc(dt)}/${enc(name)}`, doc)).data;\nconst rsubmit = async (dt, name) => (await erp('POST', '/api/method/frappe.client.submit', { doc: await rget(dt, name) })).message;\nconst rcomment = (dt, name, text) => rins('Comment', { comment_type: 'Comment', reference_doctype: dt, reference_name: name, content: text });\nconst tg = (method, body) => H.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${TG}/${method}`, body, json: true });\nconst iso = d => { d = new Date(d); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };\nconst wdAdd = (d, n) => { d = new Date(d); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) n--; } return d; }; // Mon-Sat\nconst nice = d => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });\nconst rs = n => '\u20b9' + Number(n).toLocaleString('en-IN');\nconst chatsFor = async role => {\n  const e = await rlist('Employee', [['shivalik_bot_role', '=', role], ['status', '=', 'Active']], ['employee_name', 'shivalik_telegram_id']);\n  const ids = e.map(x => x.shivalik_telegram_id).filter(Boolean);\n  const fallback = role === 'Owner' ? $env.OWNER_CHAT_ID : role === 'Supervisor' ? $env.SUPERVISOR_CHAT_ID : '';\n  if (ids.length) return ids;\n  if (fallback) return [fallback];\n  if ($env.DEMO_ROLE_SWITCH === 'on' && role !== 'Owner') return chatsFor('Owner'); // demo: owner's phone plays the role\n  return [];\n};\n// ---- end shared helpers ----\n\nawait H.httpRequest({ url: $env.PUBLIC_URL + '/healthz' });\nreturn [{ json: { ok: true, at: new Date().toISOString() } }];"
@@ -567,6 +756,72 @@
     [
      {
       "node": "Thank-you page",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Power Automate asks for jobs (POST)": {
+   "main": [
+    [
+     {
+      "node": "Map user -> Employee, list open job cards",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Map user -> Employee, list open job cards": {
+   "main": [
+    [
+     {
+      "node": "Reply to Power Automate",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Power Automate sends progress (POST)": {
+   "main": [
+    [
+     {
+      "node": "Record report, ask supervisor (R4)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Record report, ask supervisor (R4)": {
+   "main": [
+    [
+     {
+      "node": "Reply to Power Automate (progress)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Make.com 09:00 trigger (GET)": {
+   "main": [
+    [
+     {
+      "node": "Count orders, POs, jobs, receivables; Telegram owner",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Count orders, POs, jobs, receivables; Telegram owner": {
+   "main": [
+    [
+     {
+      "node": "Reply to Make.com",
       "type": "main",
       "index": 0
      }

@@ -9,11 +9,13 @@ OUT = D / "workflows"; OUT.mkdir(exist_ok=True)
 COMMON = (CODE / "common.js").read_text(encoding="utf-8")
 
 
-def js(name, extra=None, n2=False):
+def js(name, extra=None, n2=False, mobile=False):
     body = (CODE / name).read_text(encoding="utf-8")
     if extra:
         body = body.replace("// @@HANDLERS@@", extra)
     pre = COMMON + ("\n" + (CODE / "n2_common.js").read_text(encoding="utf-8") if n2 else "")
+    if mobile:
+        pre += "\n" + (CODE / "mobile_common.js").read_text(encoding="utf-8")
     return pre + "\n" + body
 
 
@@ -90,6 +92,18 @@ WF = {
         webhook("Supplier submits (POST)", "n2-supplier", method="POST", x=0),
         code("Record + alert owner if late/short", js("n2_submit.js", n2=True), 260),
         respond_html("Thank-you page", 520)]),
+    "shivPA1mobileJobs": workflow("shivPA1mobileJobs", "PA1 Mobile app: assigned jobs (Power Automate -> n8n)", [
+        webhook("Power Automate asks for jobs (POST)", "mobile-jobs", x=0),
+        code("Map user -> Employee, list open job cards", js("mobile_jobs.js", mobile=True), 260),
+        respond("Reply to Power Automate", 520)]),
+    "shivPA2mobileProgress": workflow("shivPA2mobileProgress", "PA2 Mobile app: submit progress (R4)", [
+        webhook("Power Automate sends progress (POST)", "mobile-progress", x=0),
+        code("Record report, ask supervisor (R4)", js("mobile_progress.js", mobile=True), 260),
+        respond("Reply to Power Automate (progress)", 520)]),
+    "shivN5ownerDigest": workflow("shivN5ownerDigest", "N5 Owner morning digest (called by Make.com at 09:00)", [
+        webhook("Make.com 09:00 trigger (GET)", "n5-digest", method="GET", x=0),
+        code("Count orders, POs, jobs, receivables; Telegram owner", js("n5_digest.js"), 260),
+        respond("Reply to Make.com", 520)]),
     "shivKeepAwake": workflow("shivKeepAwake", "Keep awake (Render free tier)", [
         schedule("Every 10 minutes", 10),
         code("Ping own health URL", COMMON + "\nawait H.httpRequest({ url: $env.PUBLIC_URL + '/healthz' });\nreturn [{ json: { ok: true, at: new Date().toISOString() } }];", 260)]),
@@ -107,6 +121,9 @@ NOTES = {
     "shivN2supplierLinks": ("N2 Every 5 min: new POs get a signed supplier link sent to the owner (R2)", 6),
     "shivN2supplierPage": ("N2 Supplier opens the link: phone form, no login (R2)", 6),
     "shivN2supplierSubmit": ("N2 Supplier confirms: on time recorded; late/short -> owner alert with backup supplier options (R2, R5)", 6),
+    "shivPA1mobileJobs": ("PA1 Power Apps -> Power Automate -> n8n: operator's open job cards (structured reply)", 3),
+    "shivPA2mobileProgress": ("PA2 Power Apps -> Power Automate -> n8n: cumulative progress; supervisor approves on Telegram before posting (R4)", 3),
+    "shivN5ownerDigest": ("N5 Make.com schedules 09:00; n8n counts orders, POs, job reports, receivables ageing and sends the owner digest (R5)", 2),
     "shivKeepAwake": ("Keep awake: pings itself every 10 min so Render's free tier never sleeps", 1),
 }
 nodes, conns = [], {}

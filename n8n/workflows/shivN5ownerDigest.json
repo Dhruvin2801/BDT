@@ -1,0 +1,85 @@
+{
+ "id": "shivN5ownerDigest",
+ "name": "N5 Owner morning digest (called by Make.com at 09:00)",
+ "nodes": [
+  {
+   "id": "9431aff7-2fb5-559f-bb57-23dd6f5f49fd",
+   "name": "Make.com 09:00 trigger (GET)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    0
+   ],
+   "webhookId": "60a4c466-4b5d-55ca-9eb1-5b0da7b16f12",
+   "parameters": {
+    "httpMethod": "GET",
+    "path": "n5-digest",
+    "responseMode": "responseNode",
+    "options": {}
+   }
+  },
+  {
+   "id": "e0f5703d-ef35-59d6-b623-7aad28c54438",
+   "name": "Count orders, POs, jobs, receivables; Telegram owner",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    260,
+    0
+   ],
+   "parameters": {
+    "jsCode": "// ---- shared helpers (prepended to every Code node by build_workflows.py) ----\n// Secrets come from n8n environment variables, never from the workflow file.\nconst ERP = $env.ERP_URL, AUTH = $env.ERP_AUTH, TG = $env.TELEGRAM_BOT_TOKEN;\nconst COMPANY = 'Shivalik Woodcraft Works', RM = 'Raw Material - S', FG = 'Finished Goods - S';\nconst H = this.helpers;\nconst erp = (method, path, body, qs) => H.httpRequest({\n  method, url: ERP + path, body, qs, json: true,\n  headers: { Authorization: AUTH, Accept: 'application/json', 'Content-Type': 'application/json' } });\nconst enc = encodeURIComponent;\nconst rget = async (dt, name) => (await erp('GET', `/api/resource/${enc(dt)}/${enc(name)}`)).data;\nconst rlist = async (dt, filters, fields = ['name'], extra = {}) => (await erp('GET', `/api/resource/${enc(dt)}`, undefined,\n  { filters: JSON.stringify(filters || []), fields: JSON.stringify(fields), limit_page_length: 500, ...extra })).data;\nconst rins = async (dt, doc) => (await erp('POST', `/api/resource/${enc(dt)}`, doc)).data;\nconst rupd = async (dt, name, doc) => (await erp('PUT', `/api/resource/${enc(dt)}/${enc(name)}`, doc)).data;\nconst rsubmit = async (dt, name) => (await erp('POST', '/api/method/frappe.client.submit', { doc: await rget(dt, name) })).message;\nconst rcomment = (dt, name, text) => rins('Comment', { comment_type: 'Comment', reference_doctype: dt, reference_name: name, content: text });\nconst tg = (method, body) => H.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${TG}/${method}`, body, json: true });\nconst iso = d => { d = new Date(d); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };\nconst wdAdd = (d, n) => { d = new Date(d); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) n--; } return d; }; // Mon-Sat\nconst nice = d => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });\nconst rs = n => '\u20b9' + Number(n).toLocaleString('en-IN');\nconst chatsFor = async role => {\n  const e = await rlist('Employee', [['shivalik_bot_role', '=', role], ['status', '=', 'Active']], ['employee_name', 'shivalik_telegram_id']);\n  const ids = e.map(x => x.shivalik_telegram_id).filter(Boolean);\n  const fallback = role === 'Owner' ? $env.OWNER_CHAT_ID : role === 'Supervisor' ? $env.SUPERVISOR_CHAT_ID : '';\n  if (ids.length) return ids;\n  if (fallback) return [fallback];\n  if ($env.DEMO_ROLE_SWITCH === 'on' && role !== 'Owner') return chatsFor('Owner'); // demo: owner's phone plays the role\n  return [];\n};\n// ---- end shared helpers ----\n\n// N5: owner's morning digest. Triggered at 09:00 IST by Make.com (GET /webhook/n5-digest?send=1); returns the numbers as JSON too (R5: owner decides).\nconst req = $input.first().json, q = req.query || {};\nif ((req.headers || {})['x-api-key'] !== ($env.MOBILE_API_KEY || $env.N1_API_KEY)) return [{ json: { http_status: 401, response: { error: 'Invalid or missing x-api-key header' } } }];\nconst today = iso(new Date());\nconst waitOwner = await rlist('Sales Order', [['docstatus', '=', 0], ['shivalik_promise_status', '=', 'Date suggested']], ['name', 'customer']);\nconst openSO = await rlist('Sales Order', [['docstatus', '=', 1], ['status', 'not in', ['Completed', 'Closed']]], ['name', 'customer', 'delivery_date', 'per_delivered']);\nconst lateSO = openSO.filter(s => s.delivery_date < today);\nconst dueSoon = openSO.filter(s => s.delivery_date >= today && s.delivery_date <= iso(wdAdd(new Date(), 3)));\nconst openPO = await rlist('Purchase Order', [['docstatus', '=', 1], ['status', 'not in', ['Completed', 'Closed']], ['per_received', '<', 100]],\n  ['name', 'supplier', 'schedule_date', 'shivalik_confirmation_status']);\nconst unconfirmed = openPO.filter(p => (p.shivalik_confirmation_status || '') !== 'Confirmed on time');\nconst latePO = openPO.filter(p => p.schedule_date < today);\nconst review = await rlist('Job Card', [['docstatus', '=', 0], ['shivalik_review_status', '=', 'Awaiting review']], ['name']);\nconst problems = await rlist('Job Card', [['docstatus', '=', 0], ['shivalik_problem', 'is', 'set']], ['name']);\nconst inv = await rlist('Sales Invoice', [['docstatus', '=', 1], ['outstanding_amount', '>', 0]], ['name', 'customer', 'due_date', 'posting_date', 'outstanding_amount']);\nconst age = d => Math.floor((new Date(today) - new Date(d)) / 864e5);\nconst recv = inv.reduce((a, i) => a + i.outstanding_amount, 0);\nconst over45 = inv.filter(i => age(i.posting_date) > 45);\nconst over15 = inv.filter(i => age(i.posting_date) > 15 && age(i.posting_date) <= 45);\nconst d = { date: today, orders_waiting_owner: waitOwner.length, open_orders: openSO.length, late_orders: lateSO.length,\n  due_in_3_days: dueSoon.length, open_pos: openPO.length, pos_unconfirmed: unconfirmed.length, pos_late: latePO.length,\n  jobs_awaiting_review: review.length, jobs_with_problem: problems.length, receivables: recv,\n  invoices_15_45_days: over15.length, invoices_over_45_days: over45.length };\nconst lines = [`\u2600\ufe0f Good morning \u2014 Shivalik digest ${nice(today)}`, '',\n  `\ud83e\uddfe Orders: ${d.open_orders} open \u00b7 ${d.late_orders} late \u00b7 ${d.due_in_3_days} due in 3 days`,\n  `\u23f3 Waiting for YOUR date decision: ${d.orders_waiting_owner}${waitOwner.length ? ' (' + waitOwner.map(s => s.name).join(', ') + ')' : ''}`,\n  `\ud83d\ude9a Purchase orders: ${d.open_pos} open \u00b7 ${d.pos_unconfirmed} not confirmed \u00b7 ${d.pos_late} late`,\n  `\ud83d\udc77 Job reports to approve: ${d.jobs_awaiting_review} \u00b7 problems: ${d.jobs_with_problem}`,\n  `\ud83d\udcb0 To collect: ${rs(recv)} \u00b7 15\u201345 days: ${d.invoices_15_45_days} \u00b7 over 45 days (MSMED interest risk): ${d.invoices_over_45_days}`];\nif (lateSO.length) lines.push('', '\u26a0\ufe0f Late: ' + lateSO.map(s => `${s.name} (${s.customer})`).join(', '));\nconst text = lines.join('\\n');\nif (q.send === '1') for (const c of await chatsFor('Owner')) await tg('sendMessage', { chat_id: c, text });\nreturn [{ json: { http_status: 200, response: { ...d, text, sent: q.send === '1' } } }];\n"
+   }
+  },
+  {
+   "id": "09791815-39d2-52a6-960a-483e6cca3166",
+   "name": "Reply to Make.com",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    520,
+    0
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify($json.response) }}",
+    "options": {
+     "responseCode": "={{ $json.http_status }}"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Make.com 09:00 trigger (GET)": {
+   "main": [
+    [
+     {
+      "node": "Count orders, POs, jobs, receivables; Telegram owner",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Count orders, POs, jobs, receivables; Telegram owner": {
+   "main": [
+    [
+     {
+      "node": "Reply to Make.com",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "active": false,
+ "settings": {
+  "executionOrder": "v1",
+  "saveDataSuccessExecution": "all",
+  "saveDataErrorExecution": "all"
+ },
+ "pinData": {},
+ "tags": []
+}
