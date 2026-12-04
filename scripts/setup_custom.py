@@ -29,6 +29,13 @@ FIELDS = [
     # R4: who is who on Telegram (identity by Telegram user ID, never a typed name)
     ("Employee", "shivalik_telegram_id", "Telegram user ID (bot identity)", "Data", None, "employee_name", None),
     ("Employee", "shivalik_bot_role", "Bot role", "Select", "\nOwner\nSupervisor\nArtisan\nAccountant", "shivalik_telegram_id", None),
+    ("Employee", "shivalik_workstation", "Main workstation", "Link", "Workstation", "shivalik_bot_role", None),
+    # R4: artisan reports cumulative progress; supervisor reviews before anything is posted
+    ("Job Card", "shivalik_progress_section", "Telegram progress (R4)", "Section Break", None, "remarks", None),
+    ("Job Card", "shivalik_reported_qty", "Reported done (cumulative)", "Float", None, "shivalik_progress_section", None),
+    ("Job Card", "shivalik_reported_by", "Reported by", "Data", None, "shivalik_reported_qty", None),
+    ("Job Card", "shivalik_review_status", "Supervisor review", "Select", "\nAwaiting review\nApproved\nRejected", "shivalik_reported_by", None),
+    ("Job Card", "shivalik_problem", "Problem reported", "Small Text", None, "shivalik_review_status", None),
 ]
 
 

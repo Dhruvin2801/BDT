@@ -3,7 +3,7 @@
  "name": "N1 Distributor order intake (R1, R5)",
  "nodes": [
   {
-   "id": "2cbdff43-2982-591a-a716-a2a691181fc2",
+   "id": "42ec8f5e-f49c-525e-ba99-c24ff5ee9340",
    "name": "Distributor order (POST)",
    "type": "n8n-nodes-base.webhook",
    "typeVersion": 2,
@@ -11,7 +11,7 @@
     0,
     0
    ],
-   "webhookId": "71b215c4-3731-5c66-81e1-1d61a4c298ab",
+   "webhookId": "ee472726-d345-55ba-a590-216997ba6804",
    "parameters": {
     "httpMethod": "POST",
     "path": "n1-order",

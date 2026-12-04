@@ -9,16 +9,17 @@ OUT = D / "workflows"; OUT.mkdir(exist_ok=True)
 COMMON = (CODE / "common.js").read_text(encoding="utf-8")
 
 
-def js(name, extra=None):
+def js(name, extra=None, n2=False):
     body = (CODE / name).read_text(encoding="utf-8")
     if extra:
         body = body.replace("// @@HANDLERS@@", extra)
-    return COMMON + "\n" + body
+    pre = COMMON + ("\n" + (CODE / "n2_common.js").read_text(encoding="utf-8") if n2 else "")
+    return pre + "\n" + body
 
 
 def webhook(name, path, method="POST", respond="responseNode", x=0):
-    return {"id": str(uuid.uuid5(uuid.NAMESPACE_URL, path)), "name": name, "type": "n8n-nodes-base.webhook", "typeVersion": 2,
-            "position": [x, 0], "webhookId": str(uuid.uuid5(uuid.NAMESPACE_DNS, path)),
+    return {"id": str(uuid.uuid5(uuid.NAMESPACE_URL, method + path)), "name": name, "type": "n8n-nodes-base.webhook", "typeVersion": 2,
+            "position": [x, 0], "webhookId": str(uuid.uuid5(uuid.NAMESPACE_DNS, method + path)),
             "parameters": {"httpMethod": method, "path": path, "responseMode": respond, "options": {}}}
 
 
@@ -32,6 +33,20 @@ def respond(name, x):
             "typeVersion": 1.1, "position": [x, 0],
             "parameters": {"respondWith": "json", "responseBody": "={{ JSON.stringify($json.response) }}",
                            "options": {"responseCode": "={{ $json.http_status }}"}}}
+
+
+def schedule(name, minutes, x=0):
+    return {"id": str(uuid.uuid5(uuid.NAMESPACE_URL, name)), "name": name, "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1.2, "position": [x, 0],
+            "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": minutes}]}}}
+
+
+def respond_html(name, x):
+    return {"id": str(uuid.uuid5(uuid.NAMESPACE_URL, name)), "name": name, "type": "n8n-nodes-base.respondToWebhook",
+            "typeVersion": 1.1, "position": [x, 0],
+            "parameters": {"respondWith": "text", "responseBody": "={{ $json.html }}",
+                           "options": {"responseCode": "={{ $json.http_status }}",
+                                       "responseHeaders": {"entries": [{"name": "Content-Type", "value": "text/html; charset=utf-8"}]}}}}
 
 
 def chain(nodes):
@@ -63,7 +78,21 @@ WF = {
         respond("Reply with status", 520)]),
     "shivTelegramRouter": workflow("shivTelegramRouter", "Telegram bot router (owner, supervisor, artisans)", [
         webhook("Telegram update", "tg", respond="onReceived", x=0),
-        code("Identify person + handle", js("tg_router.js", handlers()), 260)]),
+        code("Identify person + handle", js("tg_router.js", handlers(), n2=True), 260)]),
+    "shivN2supplierLinks": workflow("shivN2supplierLinks", "N2 Send supplier confirmation links (R2)", [
+        schedule("Every 5 minutes", 5),
+        code("New POs -> signed link to owner", js("n2_send_links.js", n2=True), 260)]),
+    "shivN2supplierPage": workflow("shivN2supplierPage", "N2 Supplier confirmation page (GET)", [
+        webhook("Supplier opens link (GET)", "n2-supplier", method="GET", x=0),
+        code("Build form", js("n2_page.js", n2=True), 260),
+        respond_html("Show page", 520)]),
+    "shivN2supplierSubmit": workflow("shivN2supplierSubmit", "N2 Supplier confirmation submit + late alert (R2, R5)", [
+        webhook("Supplier submits (POST)", "n2-supplier", method="POST", x=0),
+        code("Record + alert owner if late/short", js("n2_submit.js", n2=True), 260),
+        respond_html("Thank-you page", 520)]),
+    "shivKeepAwake": workflow("shivKeepAwake", "Keep awake (Render free tier)", [
+        schedule("Every 10 minutes", 10),
+        code("Ping own health URL", COMMON + "\nawait H.httpRequest({ url: $env.PUBLIC_URL + '/healthz' });\nreturn [{ json: { ok: true, at: new Date().toISOString() } }];", 260)]),
 }
 
 for wid, wf in WF.items():

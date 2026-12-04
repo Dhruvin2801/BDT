@@ -3,7 +3,7 @@
  "name": "N1 Distributor order status",
  "nodes": [
   {
-   "id": "a2cf25be-aaee-5c3f-af13-e86aa61c910b",
+   "id": "14dbea74-a900-5de6-9205-4661b561fe8c",
    "name": "Status request (GET)",
    "type": "n8n-nodes-base.webhook",
    "typeVersion": 2,
@@ -11,7 +11,7 @@
     0,
     0
    ],
-   "webhookId": "f4f3f6ef-ebef-5711-bb86-a6d89b9041ac",
+   "webhookId": "084ad3da-82ad-5a07-825b-8871078947cf",
    "parameters": {
     "httpMethod": "GET",
     "path": "n1-status",

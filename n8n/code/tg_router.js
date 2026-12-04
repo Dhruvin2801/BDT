@@ -57,5 +57,5 @@ if (text.startsWith('/date')) {
 // ---------- later sections: N2 supplier decisions, N3 artisan progress, supervisor review ----------
 // @@HANDLERS@@
 
-await say('Commands: /start, /whoami' + (role === 'Owner' ? ', /date <order> <YYYY-MM-DD>' : ''));
+await say('Commands: /start, /whoami, /jobs (काम)' + (role === 'Owner' ? ', /date <order> <YYYY-MM-DD>' : '') + (role === 'Artisan' ? ', /problem <job> <text>' : ''));
 return [{ json: { route: 'help' } }];
