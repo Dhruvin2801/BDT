@@ -3,7 +3,7 @@ Proves R1 (no date before check), R2 (supplier dates + backup), R3 (batch trace)
 R5 (owner decides date and supplier). Run from a clean reset: python reset_demo.py && python test_spine.py
 State (document names) is saved to data/demo_state.json so later steps and the N-flows can refer to them.
 """
-import json, math, datetime as dt
+import json, math, os, datetime as dt
 from erp import *
 from erp import _check
 from load_masters import rows, RM, WIP, FG, REJ
@@ -292,6 +292,8 @@ def step7_production():
             se = method("erpnext.manufacturing.doctype.work_order.work_order.make_stock_entry", work_order_id=wo,
                         purpose="Material Transfer for Manufacture", qty=qty)
             ST["se"][item + "-transfer"] = ins_submit("Stock Entry", se)["name"]; save()
+        if os.environ.get("OPEN_JOBS"):  # leave job cards open for the live Telegram / Power Apps test
+            print(f"   OPEN_JOBS: work order {wo} left with open job cards"); continue
         job_cards_complete(wo, qty)
         if not ST["se"].get(item + "-manufacture"):
             se = method("erpnext.manufacturing.doctype.work_order.work_order.make_stock_entry", work_order_id=wo,
@@ -308,6 +310,8 @@ def step7_production():
                     it["quality_inspection"] = qi["name"]
             update("Stock Entry", d["name"], {"items": d["items"]})
             ST["se"][item + "-manufacture"] = submit("Stock Entry", d["name"])["name"]; save()
+    if os.environ.get("OPEN_JOBS"):
+        return
     if not ST["se"].get("reject"):
         ST["se"]["reject"] = ins_submit("Stock Entry", {"stock_entry_type": "Material Transfer", "company": COMPANY,
             "remarks": "QC reject: 1 TR-02 with finish crack moved to Rejected warehouse (R4 supervisor decision).",
