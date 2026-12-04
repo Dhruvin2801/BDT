@@ -5,7 +5,8 @@ if (text === '/jobs' || text === '/kaam' || (cb && cb.data === 'n3list')) {
   const ws = (await rget('Employee', emp.name)).shivalik_workstation;
   const filt = [['docstatus', '=', 0], ['status', '!=', 'Completed']];
   if (role === 'Artisan' && ws) filt.push(['workstation', '=', ws]);
-  const jobs = await rlist('Job Card', filt, ['name', 'operation', 'production_item', 'for_quantity', 'shivalik_reported_qty', 'work_order'], { order_by: 'creation asc' });
+  const jobs = await rlist('Job Card', filt, ['name', 'operation', 'production_item', 'for_quantity', 'shivalik_reported_qty', 'work_order', 'sequence_id'], { order_by: 'creation asc' })
+    .then(readyJobs);
   if (!jobs.length) { await say('No open jobs for you right now.\nअभी आपके लिए कोई काम नहीं है।'); return [{ json: { route: 'n3-none' } }]; }
   await say(`Your jobs / आपके काम (${ws || 'all workstations'}):`,
     { reply_markup: { inline_keyboard: jobs.slice(0, 10).map(j => [{ text: jobLabel(j), callback_data: `n3j|${j.name}` }]) } });
@@ -29,7 +30,8 @@ if (cb && (cb.data || '').startsWith('n3q|')) {
     await say(`Already reported ${jc.shivalik_reported_qty}. Counts are cumulative, so nothing was added.\nपहले ही दर्ज है, कुछ नहीं जोड़ा गया।`);
     return [{ json: { route: 'n3-repeat' } }];
   }
-  await rupd('Job Card', jcName, { shivalik_reported_qty: q, shivalik_reported_by: `${emp.employee_name} (${from.id})`, shivalik_review_status: 'Awaiting review' });
+  try { await rupd('Job Card', jcName, { shivalik_reported_qty: q, shivalik_reported_by: `${emp.employee_name} (${from.id})`, shivalik_review_status: 'Awaiting review' }); }
+  catch (e) { await say(`❌ Not saved / दर्ज नहीं हुआ: ${erpMsg(e)}`); return [{ json: { route: 'n3-erp-refused', err: erpMsg(e) } }]; }
   await rcomment('Job Card', jcName, `N3: ${emp.employee_name} reported ${q}/${jc.for_quantity} done (cumulative) via Telegram.`);
   for (const c of await chatsFor('Supervisor'))
     await tg('sendMessage', { chat_id: c, text: `👷 ${emp.employee_name} reports ${q}/${jc.for_quantity} done\n${jc.operation} · ${jc.production_item} · ${jc.work_order}\nNothing is posted until you approve (R4).`,
@@ -70,9 +72,11 @@ if (cb && /^n3[ar]\|/.test(cb.data || '')) {
   const mins = Math.max(1, Math.round((jc.time_required || jc.for_quantity) / jc.for_quantity * add));
   const end = new Date(), start = new Date(end.getTime() - mins * 60000);
   const logs = (jc.time_logs || []).concat([{ from_time: nowStr(start), to_time: nowStr(end), time_in_mins: mins, completed_qty: add }]);
-  await rupd('Job Card', jcName, { time_logs: logs, shivalik_review_status: 'Approved' });
   let closed = false;
-  if (q >= jc.for_quantity) { await rsubmit('Job Card', jcName); closed = true; }
+  try {
+    await rupd('Job Card', jcName, { time_logs: logs, shivalik_review_status: 'Approved' });
+    if (q >= jc.for_quantity) { await rsubmit('Job Card', jcName); closed = true; }
+  } catch (e) { await say(`❌ ERPNext did not accept the posting: ${erpMsg(e)}`); return [{ json: { route: 'n3-approve-refused', err: erpMsg(e) } }]; }
   await rcomment('Job Card', jcName, `N3: ${emp.employee_name} approved ${q}/${jc.for_quantity}; posted +${add}${closed ? ', job card completed' : ''}.`);
   await say(`✅ Posted ${q}/${jc.for_quantity} on ${jcName}${closed ? ' - job completed' : ''}.`);
   if (reporter) await tg('sendMessage', { chat_id: reporter, text: `✅ Supervisor approved ${q}/${jc.for_quantity} on ${jc.operation} · ${jc.production_item}.\nमंज़ूर हो गया।` });

@@ -17,7 +17,8 @@ if (problem) {
 }
 if (!(q > 0) || q > jc.for_quantity) return out(400, { status: 'error', message: `Quantity must be between 1 and ${jc.for_quantity} (cumulative total done)` });
 if (q <= (jc.shivalik_reported_qty || 0)) return out(409, { status: 'error', message: `Already reported ${jc.shivalik_reported_qty}. Counts are cumulative, nothing added.` });
-await rupd('Job Card', jcName, { shivalik_reported_qty: q, shivalik_reported_by: `${emp.employee_name} (mobile app)`, shivalik_review_status: 'Awaiting review' });
+try { await rupd('Job Card', jcName, { shivalik_reported_qty: q, shivalik_reported_by: `${emp.employee_name} (mobile app)`, shivalik_review_status: 'Awaiting review' }); }
+catch (e) { return out(409, { status: 'error', message: 'ERPNext refused: ' + erpMsg(e) }); }
 await rcomment('Job Card', jcName, `PA2: ${emp.employee_name} reported ${q}/${jc.for_quantity} done (cumulative) via the Power Apps mobile app.`);
 for (const c of sups)
   await tg('sendMessage', { chat_id: c, text: `📱 ${emp.employee_name} reports ${q}/${jc.for_quantity} done (mobile app)\n${jc.operation} · ${jc.production_item} · ${jc.work_order}\nNothing is posted until you approve (R4).`,

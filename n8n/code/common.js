@@ -28,4 +28,11 @@ const chatsFor = async role => {
   if ($env.DEMO_ROLE_SWITCH === 'on' && role !== 'Owner') return chatsFor('Owner'); // demo: owner's phone plays the role
   return [];
 };
+// A job is ready only when every earlier operation of its work order is finished (ERPNext enforces this order).
+const readyJobs = async jobs => {
+  const wos = [...new Set(jobs.map(j => j.work_order))];
+  const all = wos.length ? await rlist('Job Card', [['work_order', 'in', wos], ['docstatus', '!=', 2]], ['name', 'work_order', 'sequence_id', 'docstatus']) : [];
+  return jobs.filter(j => all.filter(x => x.work_order === j.work_order && x.sequence_id < j.sequence_id).every(x => x.docstatus === 1));
+};
+const erpMsg = e => String(((e.response || {}).body || {}).exception || e.message || e).replace(/<[^>]+>/g, '').split(':').slice(-1)[0].trim().slice(0, 300);
 // ---- end shared helpers ----

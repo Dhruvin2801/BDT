@@ -5,7 +5,7 @@ if (!emp) return out(403, { status: 'error', message: 'This user is not mapped t
 const filt = [['docstatus', '=', 0], ['status', '!=', 'Completed']];
 if (emp.shivalik_bot_role === 'Artisan' && emp.shivalik_workstation) filt.push(['workstation', '=', emp.shivalik_workstation]);
 const jobs = await rlist('Job Card', filt, ['name', 'operation', 'workstation', 'production_item', 'for_quantity',
-  'shivalik_reported_qty', 'shivalik_review_status', 'work_order'], { order_by: 'creation asc' });
+  'shivalik_reported_qty', 'shivalik_review_status', 'work_order', 'sequence_id'], { order_by: 'creation asc' }).then(readyJobs);
 return out(200, { status: 'ok', message: `${jobs.length} open job(s) for ${emp.employee_name}`, employee: emp.name,
   employee_name: emp.employee_name, role: emp.shivalik_bot_role || '',
   jobs: jobs.map(j => ({ job_card: j.name, operation: j.operation, workstation: j.workstation, item: j.production_item,
