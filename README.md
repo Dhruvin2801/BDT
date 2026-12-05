@@ -19,6 +19,8 @@ The prototype puts the workshop's orders, stock, production and money into **ERP
 | R5 | The system suggests; the owner decides (dates, suppliers, reminders) |
 | R6 | Cheap consumables stay on a manual two-bin system, not in the ERP |
 
+Power Apps builder: [docs/POWERAPPS_BUILD_GUIDE.md](docs/POWERAPPS_BUILD_GUIDE.md) · Lovable fallback: [docs/LOVABLE_PROMPT.md](docs/LOVABLE_PROMPT.md)
+
 Full description, every feature and screenshots: **[docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md)**.
 
 ## Tools and why
@@ -39,7 +41,8 @@ Full description, every feature and screenshots: **[docs/PROJECT_REPORT.md](docs
 | `README.md` | This page |
 | `docs/PROJECT_REPORT.md` | **Detailed project report**: problem, design, every feature, workflows, screenshots, tests, limits |
 | `docs/TEAM_HANDOVER.md` | Links and logins (no passwords), who uses what |
-| `docs/POWERAPPS_BUILD_GUIDE.md` | Step-by-step guide for the Power Apps builder |
+| `docs/POWERAPPS_BUILD_GUIDE.md` | Step-by-step guide for the Power Apps builder (flows, formulas, every screen, tests) |
+| `docs/LOVABLE_PROMPT.md` | Fallback: one-shot Lovable prompt for a web version of the same app |
 | `docs/powerapps_mockup.html` | App design: every screen with build notes (open in a browser) |
 | `docs/LCNC_SETUP.md` | Power Automate flows, Power Apps formulas, Make.com setup |
 | `docs/PROCESS_MAPS.md` | AS-IS and TO-BE process maps (text) |
