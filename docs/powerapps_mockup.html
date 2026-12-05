@@ -1,0 +1,169 @@
+<title>Shivalik Karigar App</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: workshop bench — controls left, phone centre, build notes right; stacks to one column on phones */
+:root{
+  --bg:#efebe4; --panel:#fbf9f5; --ink:#24201b; --muted:#6c645a; --line:#d9d1c4;
+  --wood:#6b3f22; --wood-2:#8a5530; --leaf:#2f6b3a; --amber:#b86a12; --red:#b3362b; --chip:#f1e6d8;
+  --phone:#ffffff; --phone-ink:#1f1a15;
+  --display:"Space Grotesk",system-ui,sans-serif; --body:"Hind",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#191714; --panel:#221f1b; --ink:#ece6dc; --muted:#a89e90; --line:#3a342d;
+  --wood:#c98a5a; --wood-2:#e0a477; --leaf:#6fbf7d; --amber:#f0a35c; --red:#ef7c70; --chip:#2e2822;
+  --phone:#1f1c18; --phone-ink:#f1ebe2; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#191714; --panel:#221f1b; --ink:#ece6dc; --muted:#a89e90; --line:#3a342d;
+  --wood:#c98a5a; --wood-2:#e0a477; --leaf:#6fbf7d; --amber:#f0a35c; --red:#ef7c70; --chip:#2e2822;
+  --phone:#1f1c18; --phone-ink:#f1ebe2; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5;
+  padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:20px}
+header p{color:var(--muted);margin:.3rem 0 0;max-width:70ch}
+.bench{display:grid;grid-template-columns:220px minmax(0,360px) minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:920px){.bench{grid-template-columns:1fr}.phone{margin:0 auto}}
+.side{display:grid;gap:14px}
+.seg{display:flex;background:var(--chip);border-radius:10px;padding:4px;gap:4px}
+.seg button{flex:1;border:0;background:transparent;color:var(--ink);font:600 14px var(--body);padding:8px;border-radius:8px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--panel);box-shadow:0 1px 2px #0002}
+.list{display:grid;gap:4px}
+.list button{text-align:left;border:1px solid transparent;background:transparent;color:var(--ink);font:500 14px var(--body);padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;gap:8px}
+.list button span{color:var(--muted);font-variant-numeric:tabular-nums;width:2.2em}
+.list button[aria-current="true"]{background:var(--panel);border-color:var(--line)}
+button:focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
+.label{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+/* phone */
+.phone{width:100%;max-width:360px;border:10px solid #2a2520;border-radius:36px;background:var(--phone);color:var(--phone-ink);overflow:hidden;box-shadow:0 12px 40px #0003}
+.bar{background:var(--wood);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px;min-height:56px}
+.bar h2{font-size:17px;color:#fff}.bar .back{background:none;border:0;color:#fff;font-size:20px;cursor:pointer;padding:0 4px}
+.bar small{margin-left:auto;opacity:.85;font-size:12px}
+.scr{padding:14px;min-height:560px;display:flex;flex-direction:column;gap:12px}
+.card{border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:6px;background:var(--phone)}
+.tap{cursor:pointer}.tap:hover{border-color:var(--wood-2)}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.big{font-size:22px;font-weight:700;font-family:var(--display);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted);font-size:13px}
+.prog{height:8px;border-radius:6px;background:var(--chip);overflow:hidden}.prog i{display:block;height:100%;background:var(--leaf)}
+.pill{font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;white-space:nowrap;background:var(--chip)}
+.ok{color:var(--leaf)}.wait{color:var(--amber)}.bad{color:var(--red)}
+.btn{border:0;border-radius:12px;padding:14px;font:700 16px var(--body);cursor:pointer;background:var(--leaf);color:#fff;width:100%}
+.btn.ghost{background:var(--chip);color:var(--phone-ink)}.btn.warn{background:var(--amber)}
+.qgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.qgrid button{border:2px solid var(--line);background:var(--phone);color:var(--phone-ink);border-radius:12px;padding:14px 0;font:700 18px var(--display);cursor:pointer}
+.qgrid button[aria-pressed="true"]{border-color:var(--leaf);background:var(--chip)}
+textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font:15px var(--body);background:var(--phone);color:var(--phone-ink);min-height:70px}
+.tabs{display:flex;gap:6px}.tabs button{flex:1;border:0;border-bottom:3px solid transparent;background:none;color:var(--muted);font:600 14px var(--body);padding:8px 0;cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--phone-ink);border-color:var(--wood)}
+.toast{background:var(--leaf);color:#fff;border-radius:12px;padding:12px;font-weight:600}
+/* notes */
+.notes{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:12px;min-width:0}
+.notes h3{font-size:18px}
+.notes table{width:100%;border-collapse:collapse;font-size:14px}
+.notes td{border-top:1px solid var(--line);padding:7px 6px;vertical-align:top}
+.notes td:first-child{font-weight:600;white-space:nowrap}
+.tw{overflow-x:auto}
+code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:var(--chip);padding:1px 5px;border-radius:5px;word-break:break-word}
+pre{background:var(--chip);border-radius:10px;padding:10px;overflow-x:auto;font-size:12.5px;margin:0}
+@media (prefers-reduced-motion:no-preference){.scr{animation:in .18s ease-out}@keyframes in{from{opacity:.4;transform:translateY(4px)}}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Shivalik Karigar App</h1>
+    <p>Clickable mockup of the Power Apps phone app for Shivalik Woodcraft Works. Tap through the phone; the right panel tells the builder which Power Apps controls, flows and formulas each screen needs. Data shown is the live demo data from ERPNext (5 Dec 2026).</p>
+  </header>
+  <div class="bench">
+    <div class="side">
+      <div><div class="label">Who is using it</div>
+        <div class="seg" role="group" aria-label="Role">
+          <button id="r-art" aria-pressed="true">Artisan</button><button id="r-off" aria-pressed="false">Office</button>
+        </div></div>
+      <div><div class="label">Screens</div><div class="list" id="nav"></div></div>
+      <p class="muted">Artisan app = APP1 (flows PA1, PA2). Office screen = PA3. Approvals still happen on the supervisor's Telegram too (R4).</p>
+    </div>
+    <div class="phone" aria-label="Phone preview"><div id="phone"></div></div>
+    <section class="notes" id="notes" aria-live="polite"></section>
+  </div>
+</div>
+
+<script>
+const S = { role:'art', screen:'home', job:null, qty:null, tab:'orders' };
+const JOBS = [
+  {id:'PO-JOB00010', op:'Assemble - fit hardware', item:'TR-02 Serving tray (large)', ws:'Assembly', target:50, done:25, review:'Approved', wo:'MFG-WO-2026-00009'},
+  {id:'PO-JOB00014', op:'Assemble - fit hardware', item:'HK-01 Wall hook rail', ws:'Assembly', target:30, done:0, review:'', wo:'MFG-WO-2026-00010'}];
+const ORDERS = [{o:'SAL-ORD-2026-00004', c:'C01 Doon Home Distributors', v:42100, d:'12 Dec', s:'Confirmed'},{o:'SAL-ORD-2026-00005', c:'C02 Craft Lane Exports', v:18600, d:'19 Dec (suggested)', s:'Waiting owner date'}];
+const DUES = [{i:'SINV-26-00004', c:'C01', a:3240, days:50, b:'45+', int:7},{i:'SINV-26-00003', c:'C01', a:6800, days:20, b:'15-45', int:0}];
+const APPR = [{j:'PO-JOB00010', op:'Assemble - fit hardware', item:'TR-02', by:'Mohan Lal', q:'38/50'}];
+const rs = n => '₹' + n.toLocaleString('en-IN');
+const SCREENS = {
+ art: [['home','Home'],['jobs','My jobs'],['job','Job details'],['update','Report progress'],['sent','Sent to supervisor']],
+ off: [['office','Office: orders'],['dues','Office: money to collect'],['appr','Office: approvals']]
+};
+const NOTES = {
+ home:{t:'scrHome – Home', rows:[['Purpose','Greets the person and shows how many jobs are open. One big button.'],['Controls','Header bar (Rectangle + Label), lblHello, lblCount, btnJobs'],['OnVisible','<code>Set(r, PA1Getassignedjobs.Run(User().Email))</code> then the ClearCollect from LCNC_SETUP step 6'],['Text','<code>"नमस्ते " &amp; r.employee_name</code>; count = <code>CountRows(colJobs)</code>'],['Language','Show Hindi + English on every button (artisans, R4)']]},
+ jobs:{t:'scrJobs – My jobs', rows:[['Purpose','Only jobs at this artisan\'s workstation that are ready (earlier step finished). The flow already filters this.'],['Controls','galJobs (vertical gallery), inside: lblOp, lblItem, progress bar (two rectangles), lblCount, review pill'],['Items','<code>colJobs</code>'],['Progress bar width','<code>Parent.Width * ThisItem.done / ThisItem.target</code>'],['OnSelect','<code>Set(selJob, ThisItem); Navigate(scrJob)</code>'],['Empty state','If <code>IsEmpty(colJobs)</code> show "अभी कोई काम नहीं / No open jobs"']]},
+ job:{t:'scrJob – Job details', rows:[['Purpose','What to make, how many, how many already approved.'],['Controls','Labels bound to <code>selJob</code>; btnUpdate; btnProblem'],['btnUpdate.OnSelect','<code>Navigate(scrUpdate)</code>'],['Review pill','<code>If(selJob.review="Awaiting review","Waiting supervisor", selJob.review)</code>']]},
+ update:{t:'scrUpdate – Report progress', rows:[['Rule','Counts are cumulative (total done so far), never "added today". Nothing posts to ERPNext until the supervisor approves (R4).'],['Controls','4 quick buttons (25%, 50%, 75%, All) or a Slider sldQty; txtProblem; Camera/Add picture (optional); btnSend'],['Quick button value','<code>RoundUp(selJob.target*0.25,0)</code> etc., hide if ≤ <code>selJob.done</code>'],['btnSend.OnSelect','<code>Set(res, PA2Submitprogress.Run(User().Email, selJob.job_card, varQty, txtProblem.Text)); If(res.status="ok", Navigate(scrSent), Notify(res.message, NotificationType.Error))</code>'],['Errors','409 = already reported / closed; 403 = not your workstation; show res.message as is']]},
+ sent:{t:'scrSent – Confirmation', rows:[['Purpose','Clear proof the report went to the supervisor.'],['Text','<code>res.message</code> e.g. "Sent to supervisor: 38/50"'],['Back','<code>Navigate(scrJobs)</code> and re-run PA1 so the list refreshes']]},
+ office:{t:'scrOffice – Orders (owner / supervisor / accountant)', rows:[['Flow','PA3 Get office view: HTTP POST <code>/webhook/mobile-office</code>, body <code>{"email": User().Email}</code>, same x-api-key; respond with text outputs <code>orders</code>, <code>dues</code>, <code>approvals</code> = <code>string(body(\'Parse_JSON\')?[\'orders\'])</code> …'],['Collections','<code>ClearCollect(colOrders, ForAll(Table(ParseJSON(o.orders)), {order:Text(ThisRecord.Value.order), customer:Text(ThisRecord.Value.customer), value:Value(ThisRecord.Value.value), date:Text(ThisRecord.Value.date), state:Text(ThisRecord.Value.state)}))</code>'],['State colours','Confirmed = green · Waiting owner date = amber · On hold / Late = red'],['Tabs','Three buttons setting <code>varTab</code>; galleries Visible = <code>varTab="orders"</code> etc.']]},
+ dues:{t:'scrOffice – Money to collect', rows:[['Source','<code>dues</code> from PA3: invoice, customer, amount, days, band (0-15 / 15-45 / 45+), interest (MSMED), reminder'],['Header','<code>Sum(colDues, amount)</code> as total to collect'],['Highlight','Band "45+" in red: buyer is past the MSMED 45-day limit and owes interest'],['Action','Reminders are approved by the owner on Telegram (P1a); this screen is read-only']]},
+ appr:{t:'scrOffice – Approvals waiting', rows:[['Source','<code>approvals</code> from PA3 (job reports waiting for the supervisor)'],['Scope','Read-only list in the app. Approve/Reject stays on Telegram so ERPNext time logs are posted by one tested path (R4).'],['Optional extra','A button that opens the bot: <code>Launch("https://t.me/bdtgrp_bot")</code>']]}
+};
+const $ = s => document.querySelector(s);
+const bar = (title, back, right) => `<div class="bar">${back?`<button class="back" aria-label="Back" data-go="${back}">‹</button>`:''}<h2>${title}</h2>${right?`<small>${right}</small>`:''}</div>`;
+const pill = r => r==='Approved'?'<span class="pill ok">Approved</span>':r==='Awaiting review'?'<span class="pill wait">Waiting supervisor</span>':'<span class="pill">Not started</span>';
+function phone(){
+  const j = S.job || JOBS[0];
+  const steps = [0.25,0.5,0.75,1].map(f=>Math.round(j.target*f)).filter(q=>q>j.done);
+  const v = {
+   home: bar('Shivalik', '', 'Mohan Lal · Assembly') + `<div class="scr"><div><div class="big">नमस्ते Mohan Lal</div><div class="muted">Assembly workstation</div></div>
+     <div class="card"><div class="muted">Open jobs today / आज के काम</div><div class="big">${JOBS.length}</div></div>
+     <button class="btn" data-go="jobs">My jobs / मेरे काम</button>
+     <div class="card"><div class="muted">Last report</div><div>TR-02 · 25/50 approved by Ravi Kumar</div></div></div>`,
+   jobs: bar('My jobs / मेरे काम','home') + `<div class="scr">${JOBS.map((x,i)=>`<div class="card tap" role="button" tabindex="0" data-job="${i}">
+     <div class="row"><b>${x.op}</b>${pill(x.review)}</div><div class="muted">${x.item}</div>
+     <div class="prog"><i style="width:${x.done/x.target*100}%"></i></div><div class="row muted"><span>${x.done}/${x.target} done</span><span>${x.id}</span></div></div>`).join('')}</div>`,
+   job: bar('Job details','jobs') + `<div class="scr"><div class="card"><div class="muted">${j.id} · ${j.wo}</div><div class="big">${j.item}</div><div>${j.op}</div>
+     <div class="prog"><i style="width:${j.done/j.target*100}%"></i></div><div class="row"><span>${j.done} of ${j.target} done</span>${pill(j.review)}</div></div>
+     <button class="btn" data-go="update">Report progress / काम दर्ज करें</button><button class="btn ghost" data-go="update">⚠ Problem / समस्या</button></div>`,
+   update: bar('Report progress','job') + `<div class="scr"><div><b>${j.item}</b><div class="muted">How many done IN TOTAL so far? / अब तक कुल कितने?</div></div>
+     <div class="qgrid">${steps.map(q=>`<button data-q="${q}" aria-pressed="${S.qty===q}">${q===j.target?'All':q}</button>`).join('')}</div>
+     <label class="muted" for="prob">Problem (optional) / समस्या</label><textarea id="prob" placeholder="e.g. handles short by 10"></textarea>
+     <button class="btn ghost">📷 Add photo (optional)</button>
+     <button class="btn" data-send="1" ${S.qty?'':'disabled style="opacity:.5"'}>Send to supervisor${S.qty?` · ${S.qty}/${j.target}`:''}</button></div>`,
+   sent: bar('Sent','jobs') + `<div class="scr"><div class="toast">✅ Sent to supervisor: ${S.qty||38}/${j.target}<br>सुपरवाइज़र को भेजा गया</div>
+     <div class="card"><div class="muted">Nothing is posted until Ravi Kumar approves (R4). You get a Telegram message when he does.</div></div>
+     <button class="btn" data-go="jobs">Back to my jobs</button></div>`,
+   office: offBar('orders') + `<div class="scr">${ORDERS.map(o=>`<div class="card"><div class="row"><b>${o.o}</b><span class="pill ${o.s==='Confirmed'?'ok':'wait'}">${o.s}</span></div><div class="muted">${o.c}</div><div class="row"><span>${rs(o.v)}</span><span class="muted">Delivery ${o.d}</span></div></div>`).join('')}</div>`,
+   dues: offBar('dues') + `<div class="scr"><div class="card"><div class="muted">To collect</div><div class="big">${rs(DUES.reduce((a,d)=>a+d.a,0))}</div></div>
+     ${DUES.map(d=>`<div class="card"><div class="row"><b>${d.i}</b><span class="pill ${d.b==='45+'?'bad':'wait'}">${d.days} days</span></div><div class="row"><span>${d.c}</span><span>${rs(d.a)}${d.int?` <span class="bad">+${rs(d.int)} interest</span>`:''}</span></div></div>`).join('')}</div>`,
+   appr: offBar('appr') + `<div class="scr">${APPR.map(a=>`<div class="card"><div class="row"><b>${a.by}</b><span class="pill wait">${a.q}</span></div><div class="muted">${a.op} · ${a.item} · ${a.j}</div></div>`).join('')}<div class="muted">Approve or reject on Telegram (@bdtgrp_bot).</div></div>`
+  };
+  $('#phone').innerHTML = v[S.screen];
+}
+function offBar(t){ return bar('Office','', 'Raj Sharma · Owner') + `<div class="tabs" role="tablist" style="padding:0 14px">${[['office','Orders'],['dues','Money'],['appr','Approvals']].map(([k,l])=>`<button role="tab" aria-selected="${S.screen===k}" data-go="${k}">${l}</button>`).join('')}</div>`; }
+function notes(){
+  const n = NOTES[S.screen];
+  $('#notes').innerHTML = `<div class="label">Build notes for this screen</div><h3>${n.t}</h3><div class="tw"><table>${n.rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table></div>
+   <div class="label">Style</div><p class="muted" style="margin:0">Header colour #6B3F22 (wood brown), buttons #2F6B3A (green), amber #B86A12 for waiting, red #B3362B for late / 45+ days. Font: Hind (or Segoe UI in Power Apps). Buttons at least 48 px high, text 16 px+, Hindi + English labels.</p>`;
+}
+function nav(){
+  $('#nav').innerHTML = SCREENS[S.role].map(([k,l],i)=>`<button data-go="${k}" aria-current="${S.screen===k}"><span>${String(i+1).padStart(2,'0')}</span>${l}</button>`).join('');
+  $('#r-art').setAttribute('aria-pressed', S.role==='art'); $('#r-off').setAttribute('aria-pressed', S.role==='off');
+}
+function render(){ phone(); notes(); nav(); }
+document.addEventListener('click', e=>{
+  const g = e.target.closest('[data-go]'); if (g){ S.screen = g.dataset.go; if (S.screen==='update') S.qty=null; render(); return; }
+  const jb = e.target.closest('[data-job]'); if (jb){ S.job = JOBS[+jb.dataset.job]; S.screen='job'; render(); return; }
+  const q = e.target.closest('[data-q]'); if (q){ S.qty = +q.dataset.q; render(); return; }
+  if (e.target.closest('[data-send]') && S.qty){ S.screen='sent'; render(); }
+});
+document.addEventListener('keydown', e=>{ const jb=e.target.closest&&e.target.closest('[data-job]'); if (jb && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); jb.click(); }});
+$('#r-art').onclick=()=>{S.role='art';S.screen='home';render();};
+$('#r-off').onclick=()=>{S.role='off';S.screen='office';render();};
+render();
+</script>

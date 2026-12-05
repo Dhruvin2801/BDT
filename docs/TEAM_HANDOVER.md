@@ -40,6 +40,8 @@ n8n is on Render's free plan, so the first page load can take about 1 minute.
 - Custom fields: promise status on Sales Order, confirmation status on Purchase Order, lot passport on Batch, Telegram ID and role on Employee, reported qty and review status on Job Card.
 
 ## For the Power Apps team
+- **Start here:** `docs/POWERAPPS_BUILD_GUIDE.md` + clickable mockup https://claude.ai/artifact/HWHdTrN6U9H4H1y1ske2R1 (or open `docs/powerapps_mockup.html`).
+- New endpoint PA3 `/webhook/mobile-office` for the office screen (orders, dues, approvals).
 - Setup steps: `docs/LCNC_SETUP.md`.
 - Use the PA1/PA2 endpoints above (key from Disha). Employee login is by company email or employee ID.
 - Suggested screens: artisan "my jobs + report qty"; office "order status: confirmed / on hold / cancelled" (priority P3 in the round 2 report).

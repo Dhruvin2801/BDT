@@ -1,5 +1,7 @@
 # Low-code / no-code layer: Power Apps, Power Automate, Make.com
 
+Start with `docs/POWERAPPS_BUILD_GUIDE.md` (what to build, mockup link, test users).
+
 All three call **n8n on Render**, which is the only thing that talks to ERPNext (credentials stay in n8n env vars).
 
 ```
@@ -13,6 +15,7 @@ Header on every call: `x-api-key: <N1_API_KEY from .env>` (ask Disha; never comm
 |---|---|---|
 | POST /webhook/mobile-jobs | `{"email":"<user email>"}` or `{"employee":"HR-EMP-00005"}` | `{status,message,employee,employee_name,role,jobs:[{job_card,operation,workstation,item,target_qty,reported_qty,review_status,work_order}]}` |
 | POST /webhook/mobile-progress | `{"email":..., "job_card":"PO-JOB-…", "qty":25, "problem":""}` | `{status,message,job_card,reported_qty,review_status}`; supervisor gets Approve/Reject on Telegram (R4) |
+| POST /webhook/mobile-office | `{"email":...}` (owner/supervisor/accountant) | `{orders[], dues[], to_collect, approvals[]}` (PA3, added 5 Dec) |
 | GET /webhook/n5-digest?send=1 | – | digest counts + `text`; sends to owner when send=1 |
 
 Errors: 401 bad key, 403 user not mapped / wrong workstation, 404 job card, 409 closed or repeat count, 400 bad qty.

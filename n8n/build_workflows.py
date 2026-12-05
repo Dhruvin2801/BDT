@@ -103,6 +103,10 @@ WF = {
         webhook("Power Automate sends progress (POST)", "mobile-progress", x=0),
         code("Record report, ask supervisor (R4)", js("mobile_progress.js", mobile=True), 260),
         respond("Reply to Power Automate (progress)", 520)]),
+    "shivPA3mobileOffice": workflow("shivPA3mobileOffice", "PA3 Mobile app: office view (orders, dues, approvals)", [
+        webhook("Power Automate asks office view (POST)", "mobile-office", x=0),
+        code("Orders + dues + approvals for owner/supervisor/accountant", js("mobile_office.js", mobile=True), 260),
+        respond("Reply to Power Automate (office)", 520)]),
     "shivN5ownerDigest": workflow("shivN5ownerDigest", "N5 Owner morning digest (called by Make.com at 09:00)", [
         webhook("Make.com 09:00 trigger (GET)", "n5-digest", method="GET", x=0),
         code("Count orders, POs, jobs, receivables; Telegram owner", js("n5_digest.js"), 260),
