@@ -26,6 +26,12 @@ n8n is on Render's free plan, so the first page load can take about 1 minute.
 | Owner Dashboard | /webhook/owner-dash | Live orders, shop floor, suppliers, money | R5 |
 | Lot Passport / Lot Labels | /webhook/lot, /webhook/lot-qr | Timber lot record + printable QR labels | R3 |
 | PA1 Mobile Jobs / PA2 Mobile Progress | /webhook/mobile-jobs, /webhook/mobile-progress | API for the Power Apps screens (header x-api-key) | R4 |
+| P1a Receivables | daily | Invoices at day 15 / 45 → owner approves reminder on Telegram → statement link to forward | R5 |
+| P1a Buyer statement | /webhook/statement | Outstanding invoices + MSMED s.16 interest + 43B(h) note | – |
+| P1b Cost alert | hourly | Purchase price >10% above costing basis → owner alert with extra cost | R5 |
+| P1b Profit per order | /webhook/job-cost | BOM estimate vs actual (material + approved labour), margin, variance flag | – |
+| P2a EUDR pack | /webhook/eudr | Per dispatch: lots → species, country, plot GPS, harvest, legality; CSV + GeoJSON + print | R3 |
+| P2b Adoption watch | daily | Anyone idle 48 h with work waiting → champion (Ravi Kumar) + owner | – |
 | Keep Awake | every 10 min | Stops Render from sleeping | – |
 
 ## ERPNext contents
@@ -44,8 +50,14 @@ n8n is on Render's free plan, so the first page load can take about 1 minute.
 - Rules R1–R6 and flows N1–N5 are in the roadmap docx.
 - The report prose must be written by the team (AI cap 19%).
 
-## Next build items (from the round 2 gap analysis)
-1. Receivables ageing + reminders (day 15 / day 45, MSMED interest), owner approves.
-2. Job costing per order: estimated vs actual, purchase-price alert above 10%.
-3. EUDR export pack from the lot passport (PDF + CSV + GeoJSON).
-4. Usage tracking: alert the champion if no updates for 48 hours.
+## Owner bot commands added (P1/P2)
+/dues · /cost [order] · /eudr [dispatch] · /usage · /hold, /resume, /cancelorder <order> <reason>
+
+## Built from the round 2 gap analysis (5 Dec)
+1. ✅ Receivables ageing + reminders (day 15 / day 45, MSMED interest), owner approves.
+2. ✅ Job costing per order: estimated vs actual, purchase-price alert above 10%.
+3. ✅ EUDR export pack from the lot passport (PDF + CSV + GeoJSON).
+4. ✅ Usage tracking: alert the champion if no updates for 48 hours.
+
+Demo data for these: `python scripts/demo_money.py` (two older invoices, lot origin + plot GPS, champion).
+Still placeholder: GST e-invoice / e-way bill (India Compliance app, needs GSTIN).

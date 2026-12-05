@@ -16,4 +16,5 @@ let h = `<div class="card"><table><tr><td class="muted">Dispatch</td><td><b>${es
 <tr><td class="muted">Vehicle / LR</td><td>${esc(d.vehicle_no || d.lr_no || 'Shared tempo')}</td></tr></table></div>`;
 h += `<div class="card"><h3>Goods</h3><table>${d.items.map(it => `<tr><td><b>${esc(it.item_code)}</b> ${esc(it.item_name)}<br><span class="muted">Timber lots: ${[...(lots[it.item_code] || [])].map(b => `<a href="${vlink('lot', 'lot:' + b, { b })}">${esc(b)}</a>`).join(', ') || 'n/a (no timber)'}</span></td><td style="text-align:right">${it.qty}</td></tr>`).join('')}</table></div>`;
 h += `<div class="card"><h3>Invoice</h3>${inv.map(i => `<p><b>${esc(i.name)}</b> · ${rs(i.grand_total)}<br><span class="muted">Due ${nice(i.due_date)} · outstanding ${rs(i.outstanding_amount)}</span></p>`).join('') || '<p class="muted">Invoice follows.</p>'}<p class="muted">Payment terms per MSMED Act: within 45 days.</p></div>`;
+h += `<div class="card"><h3>EU export (EUDR)</h3><a href="${vlink('eudr', 'eudr:' + dn, { dn })}">Due-diligence pack for these lots (CSV, GeoJSON, print) →</a></div>`;
 return html(200, page('Dispatch notice', h));

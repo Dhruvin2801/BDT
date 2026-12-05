@@ -26,6 +26,19 @@ FIELDS = [
     ("Batch", "shivalik_harvest_period", "Harvest period", "Data", None, "shivalik_vriksh_ref", None),
     ("Batch", "shivalik_seasoning_source", "Seasoned / treated at", "Select", "\nOwn\nCFC Saharanpur\nTrader", "shivalik_harvest_period", None),
     ("Batch", "shivalik_moisture_receipt", "Moisture at receipt (%)", "Float", None, "shivalik_seasoning_source", None),
+    # EUDR export pack: harvest plot geolocation (Art. 9) + moisture at 3 points (receipt above, after seasoning, before dispatch)
+    ("Batch", "shivalik_plot_lat", "Harvest plot latitude", "Float", None, "shivalik_moisture_receipt", None),
+    ("Batch", "shivalik_plot_lon", "Harvest plot longitude", "Float", None, "shivalik_plot_lat", None),
+    ("Batch", "shivalik_harvest_country", "Country of harvest", "Data", None, "shivalik_plot_lon", None),
+    ("Batch", "shivalik_moisture_seasoned", "Moisture after seasoning (%)", "Float", None, "shivalik_harvest_country", None),
+    ("Batch", "shivalik_moisture_dispatch", "Moisture before dispatch (%)", "Float", None, "shivalik_moisture_seasoned", None),
+    # P1a receivables: reminder trail on the invoice (owner approves every reminder, R5)
+    ("Sales Invoice", "shivalik_reminder_stage", "Reminder stage", "Select", "\nNone\nDay 15 sent\nDay 45 sent", "due_date", None),
+    ("Sales Invoice", "shivalik_reminder_log", "Reminder log", "Small Text", None, "shivalik_reminder_stage", None),
+    # P1b costing: owner's quoted unit cost basis per order (estimate) vs actual from ERPNext
+    ("Sales Order", "shivalik_hold_reason", "Hold / cancel reason (owner)", "Small Text", None, "shivalik_owner_note", None),
+    # P2b adoption: named system champion (World Bank: use decays without one)
+    ("Employee", "shivalik_champion", "System champion", "Check", None, "shivalik_workstation", None),
     # R4: who is who on Telegram (identity by Telegram user ID, never a typed name)
     ("Employee", "shivalik_telegram_id", "Telegram user ID (bot identity)", "Data", None, "employee_name", None),
     ("Employee", "shivalik_bot_role", "Bot role", "Select", "\nOwner\nSupervisor\nArtisan\nAccountant", "shivalik_telegram_id", None),

@@ -6,7 +6,7 @@ import json, pathlib, uuid
 D = pathlib.Path(__file__).resolve().parent
 CODE = D / "code"
 OUT = D / "workflows"; OUT.mkdir(exist_ok=True)
-COMMON = (CODE / "common.js").read_text(encoding="utf-8")
+COMMON = (CODE / "common.js").read_text(encoding="utf-8") + "\n" + (CODE / "money_common.js").read_text(encoding="utf-8")
 
 
 def js(name, extra=None, n2=False, mobile=False, views=False):
@@ -126,6 +126,27 @@ WF = {
         webhook("Distributor opens notice (GET)", "n4-dispatch", method="GET", x=0),
         code("Build dispatch notice", js("v_dispatch.js", views=True), 260),
         respond_html("Show notice", 520)]),
+    "shivP1receivables": workflow("shivP1receivables", "P1a Receivables ageing + owner-approved reminders (daily)", [
+        schedule("Every hour (runs once a day)", 60),
+        code("Invoices at day 15 / 45 -> owner approves reminder", js("p1_receivables.js"), 260)]),
+    "shivP1statement": workflow("shivP1statement", "P1a Buyer statement page (MSMED interest)", [
+        webhook("Buyer opens statement (GET)", "statement", method="GET", x=0),
+        code("Build statement", js("v_statement.js", views=True), 260),
+        respond_html("Show statement", 520)]),
+    "shivP1priceAlert": workflow("shivP1priceAlert", "P1b Cost alert: purchase price above costing basis (hourly)", [
+        schedule("Every hour (cost alert)", 60),
+        code("PO rate vs Standard Buying > 10% -> owner", js("p1_price_alert.js"), 260)]),
+    "shivP1costing": workflow("shivP1costing", "P1b Profit per order page (estimate vs actual)", [
+        webhook("Owner opens costing (GET)", "job-cost", method="GET", x=0),
+        code("Estimate vs actual per order", js("v_costing.js", views=True), 260),
+        respond_html("Show costing", 520)]),
+    "shivP2eudr": workflow("shivP2eudr", "P2a EUDR due-diligence pack per dispatch", [
+        webhook("Exporter opens pack (GET)", "eudr", method="GET", x=0),
+        code("Trace lots -> CSV + GeoJSON + page", js("v_eudr.js", views=True), 260),
+        respond_html("Show pack", 520)]),
+    "shivP2usage": workflow("shivP2usage", "P2b Adoption watch: idle 48h -> champion (daily)", [
+        schedule("Every hour (usage, once a day)", 60),
+        code("Find people idle 48h with work waiting", js("p2_usage.js"), 260)]),
     "shivKeepAwake": workflow("shivKeepAwake", "Keep awake (Render free tier)", [
         schedule("Every 10 minutes", 10),
         code("Ping own health URL", COMMON + "\nawait H.httpRequest({ url: $env.PUBLIC_URL + '/healthz' });\nreturn [{ json: { ok: true, at: new Date().toISOString() } }];", 260)]),
@@ -146,6 +167,12 @@ NOTES = {
     "shivPA1mobileJobs": ("PA1 Power Apps -> Power Automate -> n8n: operator's open job cards (structured reply)", 3),
     "shivPA2mobileProgress": ("PA2 Power Apps -> Power Automate -> n8n: cumulative progress; supervisor approves on Telegram before posting (R4)", 3),
     "shivN5ownerDigest": ("N5 Make.com schedules 09:00; n8n counts orders, POs, job reports, receivables ageing and sends the owner digest (R5)", 2),
+    "shivP1receivables": ("P1a Daily: invoices at day 15/45 proposed to owner; Approve -> statement link with MSMED interest to forward (R5)", 3),
+    "shivP1statement": ("P1a Buyer statement page: outstanding, days, MSMED s.16 interest, 43B(h) note", 3),
+    "shivP1priceAlert": ("P1b Hourly: purchase rate >10% above costing basis -> owner alert with extra cost", 3),
+    "shivP1costing": ("P1b Profit per order: BOM estimate vs actual material + approved labour", 3),
+    "shivP2eudr": ("P2a EUDR pack per dispatch: lots -> species, country, plot geolocation, harvest, legality; CSV + GeoJSON", 4),
+    "shivP2usage": ("P2b Daily adoption watch: people idle 48h with work waiting -> champion + owner", 2),
     "shivKeepAwake": ("Keep awake: pings itself every 10 min so Render's free tier never sleeps", 1),
 }
 nodes, conns = [], {}

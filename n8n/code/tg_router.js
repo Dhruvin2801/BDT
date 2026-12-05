@@ -22,13 +22,13 @@ store.asRole = store.asRole || {};
 const DEMO_EMP = { owner: 'E01', supervisor: 'E02', artisan: 'E05' };
 // ---------- role menus: every person sees only their own commands ----------
 const MENUS = {
-  Owner: ['👑 Owner menu', '/dashboard – live dashboard (orders, shop floor, suppliers, money)', '/orders – orders waiting for your date decision', '/link – get a supplier confirmation link', '/labels – QR labels for timber lots', '/pending – job reports waiting for approval', '/date <order> <YYYY-MM-DD> – set a date yourself', '/menu – show this menu'],
+  Owner: ['👑 Owner menu', '/dashboard – live dashboard (orders, shop floor, suppliers, money)', '/orders – orders waiting for your date decision', '/link – get a supplier confirmation link', '/labels – QR labels for timber lots', '/pending – job reports waiting for approval', '/date <order> <YYYY-MM-DD> – set a date yourself', '/dues – money to collect + statements', '/cost [order] – profit per order', '/eudr [dispatch] – EU export pack', '/usage – who is using the system', '/hold | /resume | /cancelorder <order> <reason>', '/menu – show this menu'],
   Supervisor: ['🧑‍🔧 Supervisor menu', '/pending – job reports to approve or reject', '/jobs – shop floor overview', '/dashboard – live dashboard', '/labels – QR labels for timber lots', '/menu – show this menu'],
   Artisan: ['🪚 Artisan menu / कारीगर मेनू', '/jobs (/kaam) – my jobs, report how many done / मेरे काम', '📷 after reporting, send a photo as proof / फोटो भेजें', '/problem <job> <text> – report a problem / समस्या बताएं', '/menu – show this menu'],
-  Accountant: ['🧾 Accountant menu', '/menu – show this menu']
+  Accountant: ['🧾 Accountant menu', '/dues – money to collect + statements', '/menu – show this menu']
 };
 const BTNS = {
-  Owner: [[{ text: '📊 Dashboard', callback_data: 'menu|dash' }, { text: '📋 Orders to decide', callback_data: 'menu|orders' }], [{ text: '✅ Pending approvals', callback_data: 'menu|pending' }, { text: '📨 Supplier links', callback_data: 'menu|links' }]],
+  Owner: [[{ text: '📊 Dashboard', callback_data: 'menu|dash' }, { text: '📋 Orders to decide', callback_data: 'menu|orders' }], [{ text: '✅ Pending approvals', callback_data: 'menu|pending' }, { text: '📨 Supplier links', callback_data: 'menu|links' }], [{ text: '💰 Dues', callback_data: 'menu|dues' }, { text: '🧮 Profit/order', callback_data: 'menu|cost' }, { text: '📈 Usage', callback_data: 'menu|usage' }]],
   Supervisor: [[{ text: '✅ Pending approvals', callback_data: 'menu|pending' }, { text: '📋 Open jobs', callback_data: 'n3list' }]],
   Artisan: [[{ text: '📋 My jobs / मेरे काम', callback_data: 'n3list' }]],
   Accountant: []
