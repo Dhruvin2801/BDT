@@ -5,6 +5,54 @@
 
 ![Architecture](docs/images/diagrams/architecture.png)
 
+## Repository map (start here)
+
+```text
+BDT/
+├── README.md                  ← this page: what we built, links, tools, how to run
+├── reports/                   ← finished outputs to read
+│   ├── Shivalik_BDT_Report.docx          group report in Word (59 pp, screenshots, cost-benefit)
+│   ├── Local manufacturing digitization problems.md   research round 1 (India / Saharanpur)
+│   └── Global small manufacturer pains.md             research round 2 (global, gap analysis)
+├── docs/                      ← documentation for the team
+│   ├── PROJECT_REPORT.md      everything about the prototype, with screenshots
+│   ├── COST_BENEFIT.md        cost-benefit: inputs, formulas, scenarios, NPV, sensitivity
+│   ├── TEAM_HANDOVER.md       links, who uses what, what each workflow does
+│   ├── POWERAPPS_BUILD_GUIDE.md   step-by-step Power Apps + Power Automate build
+│   ├── LOVABLE_PROMPT.md      fallback web app prompt
+│   ├── powerapps_mockup.html  app design (open in a browser)
+│   ├── LCNC_SETUP.md          low-code setup (Power Automate, Make.com)
+│   ├── PROCESS_MAPS.md        AS-IS / TO-BE processes
+│   ├── TRACE_MATRIX.md        problem → rule → feature → test → KPI
+│   ├── TEST_LOG.md            test results
+│   ├── AI_USAGE_LOG.md        what AI did (for the AI declaration)
+│   ├── diagrams/              editable draw.io files (architecture, flows, problem map)
+│   └── images/                all pictures used in the docs
+│       ├── diagrams/  charts/          rendered diagrams and cost-benefit charts
+│       ├── n8n_full/                   full-screen screenshots of all 25 n8n workflows
+│       ├── n8n/                        workflow canvases (close-up)
+│       ├── pages/                      live web pages (dashboard, cash, wages, …)
+│       └── erpnext/ make/ telegram/    folders for manual screenshots
+├── n8n/                       ← the automation layer
+│   ├── code/                  JavaScript of every n8n step (common.js, money_common.js = shared)
+│   ├── workflows/             25 importable workflow files (no secrets)
+│   ├── shivalik_all_flows_combined.json   all workflows on one canvas (view only)
+│   ├── build_workflows.py     builds the JSON from code/
+│   └── deploy_render.py       pushes the workflows to the live server
+├── scripts/                   ← Python for ERPNext setup, tests and outputs
+│   ├── erp.py                 ERPNext API helper
+│   ├── load_masters.py  verify_masters.py  setup_custom.py   load and check master data, custom fields, rates
+│   ├── test_spine.py  reset_demo.py  demo_money.py           end-to-end test, reset, demo data
+│   ├── cost_benefit.py        builds data/cost_benefit.xlsx and docs/COST_BENEFIT.md
+│   └── make_diagrams.py  shots_pages.py  shots_n8n_local.py  diagrams and screenshots
+├── report_build/              ← generates the Word report (make_data.py, build_report.js, word_finalize.ps1)
+├── analytics/                 ← KPI baseline, bottleneck and forecast analysis (220 orders)
+├── data/                      ← case inventory Excel, cost-benefit Excel, test-run log
+├── research_notes/            ← source notes behind the two research reports
+├── docker-compose.yml         ← run n8n locally for development
+└── .env.example               ← names of the settings (real values are never committed)
+```
+
 ## What we are building
 Small makers lose money in predictable places: they promise dates from memory, find timber shortages at the cutting table, discover supplier delays on the due date, argue over piece counts, cannot prove where their timber came from, and wait 60+ days to be paid. Our research ranks **late payment** and **rising input costs** as the two biggest problems for small manufacturers worldwide (see [reports/](reports/)).
 
@@ -41,7 +89,7 @@ Power Apps builder: [docs/POWERAPPS_BUILD_GUIDE.md](docs/POWERAPPS_BUILD_GUIDE.m
 ## Live links and logins
 | What | Link | Username | Password |
 |---|---|---|---|
-| ERPNext (cloud ERP) | https://bdt-grp-project.m.frappe.cloud | ask Disha for your own user | your own (set on first login) |
+| ERPNext (cloud ERP) | https://bdt-grp-project.m.frappe.cloud/login | your own email (Disha creates the user) | temporary password from Disha – steps in `docs/TEAM_HANDOVER.md` |
 | n8n (25 automations) | https://shivalik-n8n.onrender.com | owner@shivalik-demo.in | shared privately ¹ |
 | Make.com (09:00 digest, scenario 8977153) | https://www.make.com | Disha's account | Disha's account |
 | Telegram bot | https://t.me/bdtgrp_bot | – | none: press Start, send `/start`, give Disha your ID |
@@ -67,7 +115,7 @@ Power Apps builder: [docs/POWERAPPS_BUILD_GUIDE.md](docs/POWERAPPS_BUILD_GUIDE.m
 | **Python** | Data loading, tests, deploy, cost model, screenshots | Repeatable setup and evidence |
 | **draw.io** | Architecture and process diagrams | Free, editable sources in `docs/diagrams/` |
 
-## Repository map
+## File-by-file details
 | Path | What it contains |
 |---|---|
 | `README.md` | This page |

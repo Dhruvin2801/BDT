@@ -74,3 +74,12 @@ n8n is on Render's free plan, so the first page load can take about 1 minute.
 
 Demo data for these: `python scripts/demo_money.py` (two older invoices, lot origin + plot GPS, champion).
 Still placeholder: GST e-invoice / e-way bill (India Compliance app, needs GSTIN).
+
+## How teammates log into ERPNext
+Welcome emails from the site often do not arrive: Frappe Cloud sends from frappe.cloud without our own mail account, so Gmail may reject them (DMARC) or put them in Spam. So the admin sets passwords directly:
+1. Admin (Disha): ERPNext → search **User** → open the teammate's email.
+2. **Roles & permissions** tab → tick the roles they need (for the demo: Sales User, Purchase User, Stock User, Manufacturing User, Accounts User; avoid System Manager unless needed) → Save.
+3. **Settings** tab → **Change Password** → type a temporary password in **Set New Password** → Save.
+4. Send the email + temporary password in a private chat.
+5. Teammate opens https://bdt-grp-project.m.frappe.cloud/login, signs in, then top-right avatar → **My Settings** → Change Password.
+If they prefer email: check Spam/Promotions for "Welcome to …", or click **Forgot Password?** on the login page (may also land in Spam).
