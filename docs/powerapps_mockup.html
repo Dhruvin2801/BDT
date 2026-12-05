@@ -1,235 +1,175 @@
 <title>Shivalik Karigar App</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@500;600&display=swap">
 <style>
-/* Layout: workshop bench — screen list left, phone centre, build notes right; stacks on phones */
+/* Layout: presentation board — every screen side by side in a wrapping grid, each with a short build note. Light only. */
 :root{
-  --bg:#ece7df; --panel:#fbf9f5; --ink:#221d18; --muted:#6e655a; --line:#ddd4c6;
-  --wood:#5a321a; --wood-2:#7d4a28; --wood-3:#a8693c; --cream:#f7efe3;
-  --leaf:#2f7a45; --leaf-2:#e3f1e6; --amber:#c27412; --amber-2:#fbeedb; --red:#b8382c; --red-2:#f8e2df;
-  --phone:#faf6f0; --surface:#ffffff; --phone-ink:#1f1a15; --chip:#f0e7da;
-  --display:"Space Grotesk",system-ui,sans-serif; --body:"Hind",system-ui,sans-serif;
+  color-scheme:light;
+  --board:#f3f1ed; --ink:#1c1b19; --muted:#6f6b64; --faint:#a19c93; --line:#e7e3dc; --fill:#f7f5f2; --white:#ffffff;
+  --green:#1f6f4a; --green-soft:#e6f2ec; --teak:#9a5b2e; --teak-soft:#f6ede4;
+  --amber:#b7680c; --amber-soft:#fcf1e2; --red:#b43a2e; --red-soft:#fbe9e6;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --hi:"Noto Sans Devanagari","Inter",sans-serif;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#171512; --panel:#211e1a; --ink:#ede6db; --muted:#a99f91; --line:#38322b;
-  --cream:#2a241e; --leaf:#6cc485; --leaf-2:#1f3326; --amber:#f0a75a; --amber-2:#3a2c1a; --red:#f08074; --red-2:#3d2320;
-  --phone:#1b1815; --surface:#26221d; --phone-ink:#f3ede4; --chip:#302a23; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#171512; --panel:#211e1a; --ink:#ede6db; --muted:#a99f91; --line:#38322b;
-  --cream:#2a241e; --leaf:#6cc485; --leaf-2:#1f3326; --amber:#f0a75a; --amber-2:#3a2c1a; --red:#f08074; --red-2:#3d2320;
-  --phone:#1b1815; --surface:#26221d; --phone-ink:#f3ede4; --chip:#302a23; color-scheme:dark}
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5;margin:0;
-  padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
-.wrap{max-width:1200px;margin:0 auto;display:grid;gap:20px}
-header h1{font-size:28px}header p{color:var(--muted);margin:.3rem 0 0;max-width:72ch}
-.bench{display:grid;grid-template-columns:210px 380px minmax(0,1fr);gap:24px;align-items:start}
-@media (max-width:980px){.bench{grid-template-columns:1fr}.device{margin:0 auto}}
-.side{display:grid;gap:14px}
-.label{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
-.seg{display:flex;background:var(--chip);border-radius:12px;padding:4px;gap:4px;margin-top:6px}
-.seg button{flex:1;border:0;background:transparent;color:var(--ink);font:600 14px var(--body);padding:8px;border-radius:9px;cursor:pointer}
-.seg button[aria-pressed="true"]{background:var(--panel);box-shadow:0 1px 3px #0002}
-.list{display:grid;gap:2px;margin-top:6px}
-.list button{text-align:left;border:0;background:transparent;color:var(--ink);font:500 14px var(--body);padding:8px 10px;border-radius:9px;cursor:pointer;display:flex;gap:10px}
-.list button span{color:var(--muted);font-variant-numeric:tabular-nums}
-.list button[aria-current="true"]{background:var(--panel);box-shadow:inset 3px 0 0 var(--wood-3)}
-button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
+body{margin:0;background:var(--board);color:var(--ink);font:14px/1.5 var(--sans);-webkit-font-smoothing:antialiased;
+  padding-block:32px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.page{max-width:1280px;margin:0 auto;display:grid;gap:28px}
+.intro{display:grid;gap:6px;max-width:760px}
+.intro h1{font-size:30px;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.intro p{margin:0;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:12.5px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:6px}.legend i{width:12px;height:12px;border-radius:4px}
+.section-h{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.section-h h2{font-size:18px;margin:0;letter-spacing:-.01em}.section-h p{margin:0;color:var(--muted);font-size:13px}
+.flow{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:28px 24px}
+figure{margin:0;display:grid;gap:12px;justify-items:center}
+figcaption{width:100%;max-width:300px;display:grid;gap:4px}
+figcaption b{font-size:13.5px}
+figcaption .step{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--teak);font-weight:700}
+figcaption ul{margin:0;padding-left:16px;color:var(--muted);font-size:12.5px;display:grid;gap:2px}
+code{font:12px ui-monospace,Consolas,monospace;background:var(--white);border:1px solid var(--line);border-radius:5px;padding:0 4px}
 
-/* ---------- device ---------- */
-.device{width:100%;max-width:380px;border-radius:44px;padding:12px;background:linear-gradient(145deg,#3b332c,#16120f);box-shadow:0 30px 60px -20px #0007,inset 0 0 0 2px #5a5047}
-.screen{border-radius:34px;overflow:hidden;background:var(--phone);color:var(--phone-ink);height:720px;display:flex;flex-direction:column;position:relative}
-.status{display:flex;justify-content:space-between;padding:10px 22px 0;font:600 12px var(--display);color:#fff;position:absolute;inset:0 0 auto;z-index:3}
-.hero{position:relative;color:#fff;padding:40px 20px 22px;
-  background:
-   repeating-linear-gradient(100deg,#ffffff08 0 2px,transparent 2px 9px),
-   radial-gradient(120% 90% at 85% 0%,var(--wood-3),transparent 60%),
-   linear-gradient(160deg,var(--wood-2),var(--wood));}
-.hero.slim{padding:40px 16px 16px}
-.hero .top{display:flex;align-items:center;gap:10px}
-.hero h2{font-size:21px}
-.hero .sub{opacity:.8;font-size:13px}
-.back{width:36px;height:36px;border-radius:12px;border:0;background:#ffffff22;color:#fff;font-size:20px;cursor:pointer;display:grid;place-items:center}
-.avatar{width:40px;height:40px;border-radius:14px;background:#ffffff26;display:grid;place-items:center;font:700 15px var(--display);margin-left:auto;border:1px solid #ffffff40}
-.body{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
-.lift{margin-top:-28px;position:relative;z-index:2}
-.card{background:var(--surface);border-radius:18px;padding:14px;display:grid;gap:8px;box-shadow:0 1px 2px #0000000f,0 4px 14px -6px #0000001f}
-.tap{cursor:pointer;transition:transform .12s}.tap:active{transform:scale(.985)}
-.row{display:flex;justify-content:space-between;gap:10px;align-items:center}
-.muted{color:var(--muted);font-size:13px}
-.num{font-family:var(--display);font-weight:700;font-variant-numeric:tabular-nums}
-.pill{font-size:11.5px;font-weight:600;border-radius:999px;padding:3px 10px;white-space:nowrap;display:inline-flex;gap:5px;align-items:center}
-.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
-.p-ok{color:var(--leaf);background:var(--leaf-2)}.p-wait{color:var(--amber);background:var(--amber-2)}.p-bad{color:var(--red);background:var(--red-2)}.p-none{color:var(--muted);background:var(--chip)}
-.thumb{width:54px;height:54px;border-radius:14px;background:var(--cream);display:grid;place-items:center;flex:none}
-.jobrow{display:flex;gap:12px;align-items:center}
-.jobrow .t{min-width:0;flex:1;display:grid;gap:4px}
-.bar{height:8px;border-radius:6px;background:var(--chip);overflow:hidden}.bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--leaf),#59a86d)}
-.btn{border:0;border-radius:16px;padding:16px;font:700 16px var(--body);cursor:pointer;background:var(--leaf);color:#fff;width:100%;display:flex;justify-content:center;gap:8px;align-items:center;box-shadow:0 6px 16px -8px var(--leaf)}
-.btn.soft{background:var(--chip);color:var(--phone-ink);box-shadow:none}
-.btn.line{background:transparent;border:1.5px dashed var(--line);color:var(--muted);box-shadow:none}
-.btn[disabled]{opacity:.45;cursor:not-allowed}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.stat{background:var(--surface);border-radius:16px;padding:10px;text-align:center;box-shadow:0 4px 14px -8px #0002}
-.stat .num{font-size:22px}
-.ring{position:relative;width:120px;height:120px;margin:0 auto}
-.ring svg{transform:rotate(-90deg)}
-.ring .c{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
-.qgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.qgrid button{border:2px solid var(--line);background:var(--surface);color:var(--phone-ink);border-radius:18px;padding:14px 6px;cursor:pointer;display:grid;gap:2px}
-.qgrid button b{font:700 26px var(--display)}.qgrid button small{color:var(--muted);font-size:12px}
-.qgrid button[aria-pressed="true"]{border-color:var(--leaf);background:var(--leaf-2)}
-textarea{width:100%;border:1.5px solid var(--line);border-radius:14px;padding:12px;font:15px var(--body);background:var(--surface);color:var(--phone-ink);min-height:64px;resize:none}
-.steps{display:grid;gap:0}
-.step{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start;padding-bottom:14px;position:relative}
-.step:not(:last-child)::after{content:"";position:absolute;left:13px;top:28px;bottom:0;width:2px;background:var(--line)}
-.dot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--chip);color:var(--muted)}
-.dot.done{background:var(--leaf);color:#fff}.dot.now{background:var(--amber);color:#fff}
-.tabbar{display:flex;border-top:1px solid var(--line);background:var(--surface);padding:6px 6px 14px}
-.tabbar button{flex:1;border:0;background:none;color:var(--muted);font:600 11.5px var(--body);display:grid;justify-items:center;gap:2px;padding:6px 0;cursor:pointer}
-.tabbar button[aria-selected="true"]{color:var(--wood-3)}
-.tabbar svg{width:22px;height:22px}
-.order{display:grid;grid-template-columns:4px 1fr;gap:12px;padding:0;overflow:hidden}
-.order .stripe{height:100%}.order .in{padding:14px 14px 14px 0;display:grid;gap:6px}
-.stack{display:flex;height:12px;border-radius:8px;overflow:hidden;background:var(--chip)}
-.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
-.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:middle}
-.ini{width:38px;height:38px;border-radius:12px;background:var(--cream);display:grid;place-items:center;font:700 14px var(--display);color:var(--wood-3);flex:none}
-.success{width:84px;height:84px;border-radius:50%;margin:8px auto 0;background:var(--leaf-2);display:grid;place-items:center}
-/* ---------- notes ---------- */
-.notes{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;display:grid;gap:12px;min-width:0}
-.notes h3{font-size:19px}
-.notes table{width:100%;border-collapse:collapse;font-size:14px}
-.notes td{border-top:1px solid var(--line);padding:8px 6px;vertical-align:top}
-.notes td:first-child{font-weight:600;white-space:nowrap;width:1%}
-.tw{overflow-x:auto}
-.sw{display:flex;gap:8px;flex-wrap:wrap}.sw span{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}.sw i{width:18px;height:18px;border-radius:6px;border:1px solid var(--line)}
-code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:var(--chip);padding:1px 5px;border-radius:5px;word-break:break-word}
-@media (prefers-reduced-motion:no-preference){.body>*{animation:in .22s ease-out both}.body>*:nth-child(2){animation-delay:.03s}.body>*:nth-child(3){animation-delay:.06s}@keyframes in{from{opacity:.3;transform:translateY(6px)}}}
+/* ---------- phone ---------- */
+.phone{width:300px;max-width:100%;height:620px;border-radius:40px;background:var(--white);border:1px solid #ddd8cf;
+  box-shadow:0 1px 1px #0000000a,0 20px 40px -24px #3b2a1a55;padding:8px;position:relative}
+.screen{height:100%;border-radius:32px;overflow:hidden;background:var(--fill);display:flex;flex-direction:column;position:relative}
+.sb{display:flex;justify-content:space-between;align-items:center;padding:12px 22px 4px;font-size:12px;font-weight:600}
+.sb .isl{width:84px;height:22px;border-radius:12px;background:#111}
+.sig{display:flex;gap:4px;align-items:center}.sig i{display:block;width:3px;border-radius:1px;background:var(--ink)}
+.nav{padding:6px 16px 10px;display:grid;gap:2px}
+.nav .bk{display:flex;align-items:center;gap:4px;color:var(--green);font-weight:600;font-size:13px}
+.nav h3{margin:0;font-size:24px;letter-spacing:-.02em;line-height:1.15}
+.nav .hi{font-family:var(--hi);font-size:13px;color:var(--muted)}
+.content{flex:1;overflow:hidden;padding:4px 14px 12px;display:flex;flex-direction:column;gap:10px}
+.card{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:12px;display:grid;gap:8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.small{font-size:12px;color:var(--muted)}
+.tn{font-variant-numeric:tabular-nums}
+.big{font-size:26px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.chip{font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.c-ok{background:var(--green-soft);color:var(--green)}.c-wait{background:var(--amber-soft);color:var(--amber)}.c-bad{background:var(--red-soft);color:var(--red)}.c-none{background:var(--fill);color:var(--muted);border:1px solid var(--line)}
+.track{height:6px;border-radius:4px;background:#eeebe6;overflow:hidden}.track i{display:block;height:100%;background:var(--green);border-radius:4px}
+.ph{width:46px;height:46px;border-radius:12px;background:var(--teak-soft);display:grid;place-items:center;flex:none}
+.item{display:flex;gap:10px;align-items:center}.item .t{flex:1;min-width:0;display:grid;gap:3px}
+.item b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.item .t .row{min-width:0}.item .t .row .chip{flex:none}
+.stripe b.tn{font-size:12.5px;white-space:nowrap}
+.card{min-width:0}
+.cta{border:0;border-radius:14px;padding:13px;background:var(--green);color:#fff;font:600 14px var(--sans);text-align:center}
+.cta.sec{background:var(--white);color:var(--ink);border:1px solid var(--line)}
+.cta.off{background:#c9d8cf}
+.cta .hi{font-family:var(--hi);font-weight:500;opacity:.85;font-size:12.5px;display:block}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;gap:2px}
+.tile .big{font-size:22px}
+.greet{background:var(--white);border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;gap:12px;align-items:center}
+.av{width:44px;height:44px;border-radius:50%;background:var(--teak);color:#fff;display:grid;place-items:center;font-weight:700}
+.qty{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.qty div{background:var(--white);border:1.5px solid var(--line);border-radius:14px;padding:12px 10px;display:grid;gap:0}
+.qty div b{font-size:24px;letter-spacing:-.02em}.qty div span{font-size:11.5px;color:var(--muted)}
+.qty .on{border-color:var(--green);background:var(--green-soft);box-shadow:inset 0 0 0 1px var(--green)}
+.field{background:var(--white);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--faint)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:12.5px}.kv span:nth-child(odd){color:var(--muted)}.kv span:nth-child(even){text-align:right;font-weight:500}
+.tl{display:grid;gap:12px}.tl div{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:start;font-size:12.5px}
+.tl i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:700}
+.tabbar{display:flex;justify-content:space-around;border-top:1px solid var(--line);background:var(--white);padding:8px 6px 16px}
+.tabbar span{display:grid;justify-items:center;gap:2px;font-size:10.5px;font-weight:600;color:var(--faint)}
+.tabbar span.on{color:var(--green)}.tabbar svg{width:20px;height:20px}
+.seg{display:flex;background:#ebe8e2;border-radius:10px;padding:3px;font-size:12px;font-weight:600}
+.seg span{flex:1;text-align:center;padding:6px;border-radius:8px;color:var(--muted)}.seg span.on{background:var(--white);color:var(--ink);box-shadow:0 1px 2px #0001}
+.stack{display:flex;height:10px;border-radius:6px;overflow:hidden;gap:2px}
+.ring{width:110px;height:110px;margin:4px auto 0;position:relative}.ring svg{transform:rotate(-90deg)}
+.ring div{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.done{width:64px;height:64px;border-radius:50%;background:var(--green-soft);display:grid;place-items:center;margin:6px auto 0}
+.stripe{border-left:3px solid var(--green)}
 </style>
 
-<div class="wrap">
-  <header>
+<div class="page">
+  <header class="intro">
     <h1>Shivalik Karigar App</h1>
-    <p>Clickable mockup of the Power Apps phone app for Shivalik Woodcraft Works. Tap through the phone; the panel on the right tells the builder which controls, flows and formulas each screen needs. Numbers are the live demo data from ERPNext (5 Dec 2026).</p>
+    <p>Screen-by-screen design for the Power Apps phone app at Shivalik Woodcraft Works. Two parts: artisans report their work (flows PA1, PA2), and the office sees orders, money owed and approvals (PA3). Numbers are the live demo data from ERPNext on 5 Dec 2026.</p>
+    <div class="legend"><span><i style="background:#1f6f4a"></i>Green: actions, approved</span><span><i style="background:#b7680c"></i>Amber: waiting</span><span><i style="background:#b43a2e"></i>Red: late, over 45 days</span><span><i style="background:#9a5b2e"></i>Teak: brand, product</span></div>
   </header>
-  <div class="bench">
-    <nav class="side" aria-label="Screens">
-      <div><div class="label">Who is using it</div>
-        <div class="seg" role="group" aria-label="Role"><button id="r-art" aria-pressed="true">Artisan</button><button id="r-off" aria-pressed="false">Office</button></div></div>
-      <div><div class="label">Screens</div><div class="list" id="nav"></div></div>
-      <p class="muted">Artisan app uses flows PA1 + PA2. Office uses PA3. Approve / reject stays on the supervisor's Telegram (R4).</p>
-    </nav>
-    <div class="device"><div class="screen" id="phone"></div></div>
-    <section class="notes" id="notes" aria-live="polite"></section>
-  </div>
+
+  <div class="section-h"><h2>Artisan</h2><p>Mohan Lal, Assembly workstation. Hindi + English on every label.</p></div>
+  <div class="flow" id="artisan"></div>
+
+  <div class="section-h"><h2>Office</h2><p>Owner, supervisor, accountant. Read-only; decisions stay on Telegram (R4, R5).</p></div>
+  <div class="flow" id="office"></div>
 </div>
 
 <script>
-const S = { role:'art', screen:'home', job:0, qty:null };
-const JOBS = [
-  {id:'PO-JOB00010', op:'Assemble – fit hardware', opHi:'जोड़ाई – हैंडल लगाना', item:'TR-02', name:'Serving tray, large', ic:'tray', target:50, done:25, review:'Approved', wo:'MFG-WO-2026-00009', due:'12 Dec'},
-  {id:'PO-JOB00014', op:'Assemble – fit hardware', opHi:'जोड़ाई – हुक लगाना', item:'HK-01', name:'Wall hook rail', ic:'hook', target:30, done:0, review:'', wo:'MFG-WO-2026-00010', due:'12 Dec'}];
-const ORDERS = [{o:'SAL-ORD-2026-00004', c:'C01 · Doon Home Distributors', v:42100, d:'12 Dec', s:'Confirmed', pct:62},
-                {o:'SAL-ORD-2026-00005', c:'C02 · Craft Lane Exports (example)', v:18600, d:'19 Dec suggested', s:'Waiting owner date', pct:0}];
-const DUES = [{i:'SINV-26-00004', c:'C01', a:3240, days:50, b:'45+', int:7},{i:'SINV-26-00003', c:'C01', a:6800, days:20, b:'15-45', int:0}];
-const APPR = [{j:'PO-JOB00010', op:'Assemble – fit hardware', item:'TR-02 Serving tray', by:'Mohan Lal', q:38, t:50, when:'10 min ago'}];
-const rs = n => '₹' + n.toLocaleString('en-IN');
-const ICON = {
-  tray:`<svg width="34" height="34" viewBox="0 0 34 34" fill="none"><rect x="3" y="13" width="28" height="11" rx="3" fill="#a8693c"/><rect x="6" y="15" width="22" height="7" rx="2" fill="#c98a5a"/><path d="M3 18h-1M32 18h-1" stroke="#5a321a" stroke-width="3" stroke-linecap="round"/><path d="M9 17.5h16M9 20h16" stroke="#a8693c" stroke-width=".8"/></svg>`,
-  hook:`<svg width="34" height="34" viewBox="0 0 34 34" fill="none"><rect x="3" y="9" width="28" height="7" rx="2" fill="#a8693c"/><path d="M9 16v6a3 3 0 0 0 6 0M19 16v6a3 3 0 0 0 6 0" stroke="#5a321a" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>`};
-const TAB = {
-  jobs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>',
-  home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>',
-  orders:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6"/></svg>',
-  money:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>',
-  ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>'};
-const SCREENS = { art:[['home','Home'],['jobs','My jobs'],['job','Job details'],['update','Report progress'],['sent','Sent to supervisor']],
-                  off:[['office','Orders'],['dues','Money to collect'],['appr','Approvals']] };
-const NOTES = {
- home:{t:'scrHome – Home', rows:[['Purpose','Greets the artisan, shows today\'s work at a glance, one big action.'],['Controls','Header: Rectangle with Fill = wood brown + Image (woodgrain PNG, optional); lblHello; 3 stat tiles (Rectangle + 2 Labels); btnJobs; galRecent (optional)'],['OnVisible','<code>Set(r, PA1Getassignedjobs.Run(User().Email))</code> + the ClearCollect from LCNC_SETUP step 6'],['Tiles','Open = <code>CountRows(colJobs)</code>; Pieces left = <code>Sum(colJobs, target - done)</code>; Waiting = <code>CountRows(Filter(colJobs, review="Awaiting review"))</code>'],['Language','Hindi + English on every artisan label (R4: artisans report)']]},
- jobs:{t:'scrJobs – My jobs', rows:[['Purpose','Only jobs at this artisan\'s workstation whose earlier step is finished (the flow filters this).'],['Controls','galJobs (blank vertical gallery, TemplateSize 96), inside: imgThumb (product icon by <code>ThisItem.item</code>), lblOp, lblItem, progress bar = two Rectangles, pill = Rectangle (RadiusTopLeft… 20) + Label'],['Progress width','<code>(Parent.TemplateWidth - 100) * ThisItem.done / ThisItem.target</code>'],['Pill colour','<code>Switch(ThisItem.review,"Approved",RGBA(47,122,69,1),"Awaiting review",RGBA(194,116,18,1),RGBA(110,101,90,1))</code>'],['OnSelect','<code>Set(selJob, ThisItem); Navigate(scrJob, ScreenTransition.Cover)</code>'],['Empty state','<code>IsEmpty(colJobs)</code> → "अभी कोई काम नहीं / No open jobs"']]},
- job:{t:'scrJob – Job details', rows:[['Purpose','What to make, for which order, how far along.'],['Progress ring','Power Apps has no ring: use a Pie chart with two values (done, target-done) and a white Circle on top, or a big Label "25/50" with a progress bar'],['Controls','Labels bound to <code>selJob</code>; btnUpdate (green); btnProblem (soft)'],['btnUpdate','<code>Navigate(scrUpdate, ScreenTransition.Cover)</code>']]},
- update:{t:'scrUpdate – Report progress', rows:[['Rule','Counts are cumulative (total done so far). Nothing posts to ERPNext until the supervisor approves (R4).'],['Controls','4 big buttons in a 2×2 grid (25%, 50%, 75%, All); txtProblem; AddPicture (optional); btnSend'],['Button values','<code>RoundUp(selJob.target*0.25,0)</code> … Visible = value &gt; <code>selJob.done</code>; OnSelect <code>Set(varQty, Self.Text)</code>; selected border via <code>If(varQty=…, Green, Gray)</code>'],['btnSend','<code>Set(res, PA2Submitprogress.Run(User().Email, selJob.job_card, varQty, txtProblem.Text)); If(res.status="ok", Navigate(scrSent), Notify(res.message, NotificationType.Error))</code>'],['DisplayMode','<code>If(IsBlank(varQty), DisplayMode.Disabled, DisplayMode.Edit)</code>']]},
- sent:{t:'scrSent – Confirmation', rows:[['Purpose','Proof the report reached the supervisor, and what happens next.'],['Timeline','3 rows: Reported (green tick) → Supervisor review (amber) → Posted to ERPNext (grey). Static icons + labels.'],['Text','<code>res.message</code>, e.g. "Sent to supervisor: 38/50"'],['Back','Re-run PA1 then <code>Navigate(scrJobs)</code>']]},
- office:{t:'scrOffice – Orders', rows:[['Who','Visible only if <code>r.role</code> is Owner, Supervisor or Accountant'],['Flow','PA3: HTTP POST <code>/webhook/mobile-office</code>, body <code>{"email": User().Email}</code>; respond with text outputs orders, dues, approvals, to_collect'],['Collection','<code>ClearCollect(colOrders, ForAll(Table(ParseJSON(o.orders)), {order:Text(ThisRecord.Value.order), customer:Text(ThisRecord.Value.customer), value:Value(ThisRecord.Value.value), date:Text(ThisRecord.Value.date), state:Text(ThisRecord.Value.state)}))</code>'],['Status stripe','Thin Rectangle on the card\'s left: Confirmed green, Waiting owner date amber, On hold / Late red'],['Bottom tabs','3 icon buttons setting <code>varTab</code>; each gallery Visible = <code>varTab="…"</code>']]},
- dues:{t:'scrOffice – Money to collect', rows:[['Source','<code>dues</code> from PA3 (invoice, customer, amount, days, band, interest)'],['Big number','<code>Text(Value(o.to_collect), "₹#,##,##0")</code>'],['Ageing bar','3 Rectangles side by side, widths proportional to <code>Sum(Filter(colDues, band="0-15"), amount)</code> etc.'],['Red rows','Band "45+" = past the MSMED 45-day limit; show interest'],['Action','Read-only. Reminders are approved by the owner on Telegram (P1a).']]},
- appr:{t:'scrOffice – Approvals waiting', rows:[['Source','<code>approvals</code> from PA3'],['Scope','Read-only here; Approve / Reject happens on Telegram so ERPNext time logs are posted by one tested path (R4)'],['Button','<code>Launch("https://t.me/bdtgrp_bot")</code> opens the bot']]}
-};
-const $ = s => document.querySelector(s);
-const pill = r => r==='Approved'?'<span class="pill p-ok">Approved</span>':r==='Awaiting review'?'<span class="pill p-wait">With supervisor</span>':'<span class="pill p-none">Not started</span>';
-const status = '<div class="status"><span>9:41</span><span>●●● 4G ▮</span></div>';
-const hero = (title, sub, back, right) => `${status}<div class="hero ${back?'slim':''}"><div class="top">${back?`<button class="back" aria-label="Back" data-go="${back}">‹</button>`:''}<div><h2>${title}</h2><div class="sub">${sub}</div></div>${right?`<div class="avatar">${right}</div>`:''}</div></div>`;
-const ring = (d,t,size=120) => { const r=size/2-9, c=2*Math.PI*r; return `<div class="ring" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="var(--chip)" stroke-width="12" fill="none"/><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="var(--leaf)" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="${c*d/t} ${c}"/></svg><div class="c"><div><div class="num" style="font-size:28px">${d}<span class="muted" style="font-size:16px">/${t}</span></div><div class="muted">done</div></div></div></div>`; };
-const artTabs = k => `<div class="tabbar" role="tablist">${[['home','Home','home'],['jobs','My jobs','jobs']].map(([g,l,i])=>`<button role="tab" aria-selected="${k===g}" data-go="${g}">${TAB[i]}${l}</button>`).join('')}</div>`;
-const offTabs = k => `<div class="tabbar" role="tablist">${[['office','Orders','orders'],['dues','Money','money'],['appr','Approvals','ok']].map(([g,l,i])=>`<button role="tab" aria-selected="${k===g}" data-go="${g}">${TAB[i]}${l}</button>`).join('')}</div>`;
-function phone(){
-  const j = JOBS[S.job];
-  const steps = [[0.25,'¼'],[0.5,'½'],[0.75,'¾'],[1,'All / सब']].map(([f,l])=>[Math.round(j.target*f),l]).filter(([q])=>q>j.done);
-  const left = JOBS.reduce((a,x)=>a+x.target-x.done,0);
-  const v = {
-   home: hero('नमस्ते, Mohan Lal','Assembly workstation · Sat 5 Dec','', 'ML') + `<div class="body">
-     <div class="stats lift"><div class="stat"><div class="num">${JOBS.length}</div><div class="muted">Open jobs</div></div><div class="stat"><div class="num">${left}</div><div class="muted">Pieces left</div></div><div class="stat"><div class="num" style="color:var(--leaf)">25</div><div class="muted">Approved</div></div></div>
-     <button class="btn" data-go="jobs">My jobs / मेरे काम →</button>
-     <div class="label" style="margin-top:4px">Next up</div>
-     <div class="card tap" role="button" tabindex="0" data-job="0"><div class="jobrow"><div class="thumb">${ICON[j.ic]}</div><div class="t"><b>${JOBS[0].name}</b><span class="muted">${JOBS[0].op}</span><div class="bar"><i style="width:${JOBS[0].done/JOBS[0].target*100}%"></i></div></div></div></div>
-     <div class="card"><div class="row"><span class="muted">Last report</span><span class="pill p-ok">Approved</span></div><div>TR-02 · 25/50 · approved by Ravi Kumar</div></div></div>` + artTabs('home'),
-   jobs: hero('My jobs / मेरे काम','2 jobs ready at Assembly','home') + `<div class="body">${JOBS.map((x,i)=>`<div class="card tap" role="button" tabindex="0" data-job="${i}">
-     <div class="jobrow"><div class="thumb">${ICON[x.ic]}</div><div class="t"><div class="row"><b>${x.name}</b>${pill(x.review)}</div><span class="muted">${x.op} · ${x.opHi}</span>
-     <div class="bar"><i style="width:${x.done/x.target*100}%"></i></div><div class="row muted"><span><b class="num" style="color:var(--phone-ink)">${x.done}</b> / ${x.target} done</span><span>Due ${x.due}</span></div></div></div></div>`).join('')}</div>` + artTabs('jobs'),
-   job: hero(j.name, `${j.item} · ${j.id}`, 'jobs') + `<div class="body">
-     <div class="card lift" style="justify-items:center;text-align:center;padding:20px">${ring(j.done,j.target)}<div>${pill(j.review)}</div></div>
-     <div class="card"><div class="row"><span class="muted">Step</span><b>${j.op}</b></div><div class="row"><span class="muted">हिंदी</span><span>${j.opHi}</span></div><div class="row"><span class="muted">Work order</span><span>${j.wo}</span></div><div class="row"><span class="muted">Order due</span><span>${j.due}</span></div></div>
-     <button class="btn" data-go="update">Report progress / काम दर्ज करें</button><button class="btn soft" data-go="update">⚠️ Report a problem / समस्या</button></div>`,
-   update: hero('How many done?','अब तक कुल कितने पूरे हुए?', 'job') + `<div class="body">
-     <div class="card lift"><div class="jobrow"><div class="thumb">${ICON[j.ic]}</div><div class="t"><b>${j.name}</b><span class="muted">Already approved: ${j.done} of ${j.target} · tap the TOTAL now</span></div></div></div>
-     <div class="qgrid">${steps.map(([q,l])=>`<button data-q="${q}" aria-pressed="${S.qty===q}"><b>${q}</b><small>${l}</small></button>`).join('')}</div>
-     <label class="muted" for="prob">Problem? (optional) / समस्या</label><textarea id="prob" placeholder="e.g. 10 handles short"></textarea>
-     <button class="btn line">📷 Add photo of the work (optional)</button>
-     <button class="btn" data-send="1" ${S.qty?'':'disabled'}>Send to supervisor${S.qty?` · ${S.qty}/${j.target}`:''}</button></div>`,
-   sent: hero('Sent ✓','सुपरवाइज़र को भेजा गया','jobs') + `<div class="body">
-     <div class="card lift" style="text-align:center;justify-items:center"><div class="success"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div class="num" style="font-size:22px">${S.qty||38} / ${j.target}</div><div class="muted">${j.name} · ${j.op}</div></div>
-     <div class="card"><div class="label">What happens next</div><div class="steps">
-       <div class="step"><div class="dot done">✓</div><div><b>You reported ${S.qty||38}</b><div class="muted">Just now</div></div></div>
-       <div class="step"><div class="dot now">2</div><div><b>Ravi Kumar checks it</b><div class="muted">Supervisor approves on Telegram (R4)</div></div></div>
-       <div class="step"><div class="dot">3</div><div><b>Posted to ERPNext</b><div class="muted">You get a message when it is approved</div></div></div></div></div>
-     <button class="btn" data-go="jobs">Back to my jobs</button></div>`,
-   office: hero('Orders','Raj Sharma · Owner','', 'RS') + `<div class="body">
-     <div class="stats lift"><div class="stat"><div class="num">${ORDERS.length}</div><div class="muted">Open</div></div><div class="stat"><div class="num" style="color:var(--amber)">1</div><div class="muted">Need date</div></div><div class="stat"><div class="num" style="color:var(--leaf)">0</div><div class="muted">Late</div></div></div>
-     ${ORDERS.map(o=>{const c=o.s==='Confirmed'?'var(--leaf)':'var(--amber)';return `<div class="card order"><div class="stripe" style="background:${c}"></div><div class="in"><div class="row"><b>${o.o}</b><span class="pill ${o.s==='Confirmed'?'p-ok':'p-wait'}">${o.s}</span></div><div class="muted">${o.c}</div><div class="bar"><i style="width:${o.pct}%"></i></div><div class="row"><span class="num">${rs(o.v)}</span><span class="muted">${o.pct}% made · ${o.d}</span></div></div></div>`}).join('')}</div>` + offTabs('office'),
-   dues: hero('Money to collect','MSMED: buyers must pay within 45 days','', 'RS') + `<div class="body">
-     <div class="card lift"><div class="muted">Total outstanding</div><div class="num" style="font-size:32px">${rs(10040)}</div>
-       <div class="stack"><i style="width:0%;background:var(--leaf)"></i><i style="width:68%;background:var(--amber)"></i><i style="width:32%;background:var(--red)"></i></div>
-       <div class="legend"><span><i style="background:var(--leaf)"></i>0–15 d ₹0</span><span><i style="background:var(--amber)"></i>15–45 d ₹6,800</span><span><i style="background:var(--red)"></i>45+ d ₹3,240</span></div></div>
-     ${DUES.map(d=>`<div class="card"><div class="row"><b>${d.i}</b><span class="pill ${d.b==='45+'?'p-bad':'p-wait'}">${d.days} days</span></div><div class="row"><span class="muted">${d.c} · Doon Home Distributors</span><span class="num">${rs(d.a)}</span></div>${d.int?`<div class="row"><span class="muted">MSMED interest accrued</span><b style="color:var(--red)">+${rs(d.int)}</b></div>`:''}</div>`).join('')}</div>` + offTabs('dues'),
-   appr: hero('Approvals waiting','Approve on Telegram (R4)','', 'RS') + `<div class="body">
-     ${APPR.map(a=>`<div class="card lift"><div class="jobrow"><div class="ini">ML</div><div class="t"><div class="row"><b>${a.by}</b><span class="muted">${a.when}</span></div><span class="muted">${a.op} · ${a.item}</span></div></div><div class="bar"><i style="width:${a.q/a.t*100}%"></i></div><div class="row"><span>Reports <b class="num">${a.q}/${a.t}</b> done</span><span class="pill p-wait">Waiting</span></div></div>`).join('')}
-     <button class="btn">Open Telegram to approve →</button></div>` + offTabs('appr')
-  };
-  $('#phone').innerHTML = v[S.screen];
-}
-function notes(){
-  const n = NOTES[S.screen];
-  $('#notes').innerHTML = `<div class="label">Build notes for this screen</div><h3>${n.t}</h3><div class="tw"><table>${n.rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table></div>
-   <div class="label">Theme (set once in App.OnStart)</div>
-   <div class="sw"><span><i style="background:#5A321A"></i>Wood #5A321A header</span><span><i style="background:#A8693C"></i>Teak #A8693C accent</span><span><i style="background:#2F7A45"></i>Leaf #2F7A45 buttons</span><span><i style="background:#C27412"></i>Amber #C27412 waiting</span><span><i style="background:#B8382C"></i>Red #B8382C late / 45+</span><span><i style="background:#FAF6F0"></i>Paper #FAF6F0 background</span></div>
-   <p class="muted" style="margin:0">Cards: white, BorderRadius 18, DropShadow Light. Buttons: height ≥ 56, radius 16, Font Segoe UI Semibold 16. Header: Rectangle with wood colour plus a woodgrain image at 15% transparency. Product icons: export the two SVGs in this page as PNG.</p>`;
-}
-function nav(){
-  $('#nav').innerHTML = SCREENS[S.role].map(([k,l],i)=>`<button data-go="${k}" aria-current="${S.screen===k}"><span>${i+1}</span>${l}</button>`).join('');
-  $('#r-art').setAttribute('aria-pressed', S.role==='art'); $('#r-off').setAttribute('aria-pressed', S.role==='off');
-}
-function render(){ phone(); notes(); nav(); }
-document.addEventListener('click', e=>{
-  const g = e.target.closest('[data-go]'); if (g){ S.screen = g.dataset.go; if (S.screen==='update') S.qty=null; render(); return; }
-  const jb = e.target.closest('[data-job]'); if (jb){ S.job = +jb.dataset.job; S.screen='job'; render(); return; }
-  const q = e.target.closest('[data-q]'); if (q){ S.qty = +q.dataset.q; render(); return; }
-  if (e.target.closest('[data-send]') && S.qty){ S.screen='sent'; render(); }
-});
-document.addEventListener('keydown', e=>{ const jb=e.target.closest&&e.target.closest('[data-job]'); if (jb && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); jb.click(); }});
-$('#r-art').onclick=()=>{S.role='art';S.screen='home';render();};
-$('#r-off').onclick=()=>{S.role='off';S.screen='office';render();};
-render();
+const TRAY = '<svg width="28" height="28" viewBox="0 0 28 28" fill="none"><rect x="3" y="10" width="22" height="9" rx="2.5" fill="#c08457"/><rect x="5.5" y="12" width="17" height="5" rx="1.5" fill="#dcae86"/><path d="M2 14.5h1.5M24.5 14.5H26" stroke="#7a4522" stroke-width="2.4" stroke-linecap="round"/></svg>';
+const HOOK = '<svg width="28" height="28" viewBox="0 0 28 28" fill="none"><rect x="3" y="7" width="22" height="6" rx="2" fill="#c08457"/><path d="M8 13v5a2.5 2.5 0 0 0 5 0M16 13v5a2.5 2.5 0 0 0 5 0" stroke="#7a4522" stroke-width="2" stroke-linecap="round"/></svg>';
+const ico = {
+ home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z"/></svg>',
+ list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01"/></svg>',
+ orders:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h9l3 3v15H6z"/><path d="M9 11h6M9 15h6"/></svg>',
+ money:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>',
+ check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>'};
+const sb = '<div class="sb"><span>9:41</span><span class="isl"></span><span class="sig"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i><i style="height:11px"></i></span></div>';
+const tabs = (set, on) => `<div class="tabbar">${set.map(([k,l])=>`<span class="${k===on?'on':''}">${ico[k]}${l}</span>`).join('')}</div>`;
+const AT = [['home','Home'],['list','My jobs']], OT = [['orders','Orders'],['money','Money'],['check','Approvals']];
+const nav = (title, hi, back) => `<div class="nav">${back?`<span class="bk">‹ ${back}</span>`:''}<h3>${title}</h3>${hi?`<span class="hi">${hi}</span>`:''}</div>`;
+const phone = inner => `<div class="phone"><div class="screen">${sb}${inner}</div></div>`;
+const ring = (d,t) => { const r=46,c=2*Math.PI*r; return `<div class="ring"><svg width="110" height="110"><circle cx="55" cy="55" r="${r}" stroke="#eeebe6" stroke-width="10" fill="none"/><circle cx="55" cy="55" r="${r}" stroke="#1f6f4a" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="${c*d/t} ${c}"/></svg><div><div><div class="big" style="font-size:24px">${d}<span class="small" style="font-size:14px"> / ${t}</span></div><div class="small">approved</div></div></div></div>`; };
+
+const ART = [
+ ['1 · Home','scrHome',[ 'Opens straight to today\'s work: no menus to learn', 'Tiles: <code>CountRows(colJobs)</code>, <code>Sum(colJobs, target-done)</code>', 'OnVisible runs flow PA1 and fills <code>colJobs</code>'],
+  phone(nav('My work','मेरा काम') + `<div class="content">
+   <div class="greet"><div class="av">ML</div><div><b>Namaste, Mohan Lal</b><div class="small">Assembly · Saturday 5 Dec</div></div></div>
+   <div class="tiles"><div class="tile"><span class="small">Open jobs</span><span class="big">2</span></div><div class="tile"><span class="small">Pieces left</span><span class="big">55</span></div><div class="tile"><span class="small">Approved</span><span class="big" style="color:var(--green)">25</span></div></div>
+   <div class="card"><div class="row"><span class="small">Next job</span><span class="chip c-ok">Ready</span></div><div class="item"><div class="ph">${TRAY}</div><div class="t"><b>Serving tray, large</b><span class="small">Fit handles · 25 of 50 done</span><div class="track"><i style="width:50%"></i></div></div></div></div>
+   <div class="cta">Open my jobs<span class="hi">मेरे काम खोलें</span></div></div>` + tabs(AT,'home'))],
+ ['2 · My jobs','scrJobs',['Only jobs at his workstation whose earlier step is done (flow filters)', 'Gallery TemplateSize ≈ 92; progress bar = two rectangles', 'OnSelect <code>Set(selJob, ThisItem); Navigate(scrJob)</code>'],
+  phone(nav('My jobs','मेरे काम') + `<div class="content">
+   <div class="seg"><span class="on">Open · 2</span><span>Done today · 0</span></div>
+   <div class="card"><div class="item"><div class="ph">${TRAY}</div><div class="t"><div class="row"><b>Serving tray, large</b><span class="chip c-ok">Approved</span></div><span class="small">TR-02 · Fit handles · हैंडल लगाना</span></div></div><div class="track"><i style="width:50%"></i></div><div class="row small tn"><span><b style="color:var(--ink)">25</b> / 50 done</span><span>Due 12 Dec</span></div></div>
+   <div class="card"><div class="item"><div class="ph">${HOOK}</div><div class="t"><div class="row"><b>Wall hook rail</b><span class="chip c-none">Not started</span></div><span class="small">HK-01 · Fit hooks · हुक लगाना</span></div></div><div class="track"><i style="width:0%"></i></div><div class="row small tn"><span><b style="color:var(--ink)">0</b> / 30 done</span><span>Due 12 Dec</span></div></div>
+   <p class="small" style="margin:2px 4px">Jobs appear here only when the step before them is finished.</p></div>` + tabs(AT,'list'))],
+ ['3 · Job details','scrJob',['Big progress figure the artisan can read from a distance', 'No ring control in Power Apps: use a Pie chart + white circle, or a large label', 'Two buttons only: report progress, report a problem'],
+  phone(nav('Serving tray','PO-JOB00010','My jobs') + `<div class="content">
+   <div class="card" style="justify-items:center;padding:14px">${ring(25,50)}<span class="chip c-ok">Last report approved by Ravi Kumar</span></div>
+   <div class="card"><div class="kv"><span>Step</span><span>Assemble – fit hardware</span><span>हिंदी</span><span style="font-family:var(--hi)">जोड़ाई – हैंडल लगाना</span><span>Order</span><span>SAL-ORD-2026-00004</span><span>Due</span><span>Sat 12 Dec</span></div></div>
+   <div class="cta">Report progress<span class="hi">काम दर्ज करें</span></div><div class="cta sec">Report a problem · समस्या</div></div>`)],
+ ['4 · Report progress','scrUpdate',['Counts are the TOTAL done so far, never "added today"', 'Buttons: <code>RoundUp(selJob.target*0.25,0)</code>…, hidden if ≤ already done', 'Send runs PA2; nothing is posted until the supervisor approves (R4)'],
+  phone(nav('How many are done?','अब तक कुल कितने पूरे हुए?','Back') + `<div class="content">
+   <div class="card"><div class="item"><div class="ph">${TRAY}</div><div class="t"><b>Serving tray, large</b><span class="small">Already approved: 25 of 50</span></div></div></div>
+   <div class="qty"><div class="on"><b>38</b><span>¾ of the order</span></div><div><b>50</b><span>All · सब पूरे</span></div></div>
+   <div class="field">Problem? (optional) e.g. 10 handles short</div>
+   <div class="field" style="display:flex;gap:8px;align-items:center;color:var(--muted)">📷 Add a photo of the work (optional)</div>
+   <div style="flex:1"></div>
+   <div class="cta">Send 38 / 50 to supervisor<span class="hi">सुपरवाइज़र को भेजें</span></div></div>`)],
+ ['5 · Sent','scrSent',['Shows exactly what happens next, so nobody reports twice', 'Text from the flow reply: <code>res.message</code>', 'Done returns to My jobs and re-runs PA1'],
+  phone(nav('Sent','सुपरवाइज़र को भेजा गया') + `<div class="content">
+   <div class="card" style="justify-items:center;text-align:center"><div class="done"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#1f6f4a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div><div class="big">38 / 50</div><span class="small">Serving tray · Fit handles</span></div>
+   <div class="card"><span class="small" style="font-weight:600;color:var(--ink)">What happens next</span><div class="tl">
+     <div><i style="background:var(--green);color:#fff">✓</i><span><b>You reported 38</b><br><span class="small">Just now</span></span></div>
+     <div><i style="background:var(--amber);color:#fff">2</i><span><b>Ravi Kumar checks it</b><br><span class="small">Supervisor approves on Telegram</span></span></div>
+     <div><i style="background:#eeebe6;color:var(--muted)">3</i><span><b>Saved in ERPNext</b><br><span class="small">You get a message when approved</span></span></div></div></div>
+   <div class="cta sec">Done · back to my jobs</div></div>`)]
+];
+const OFF = [
+ ['6 · Orders','scrOffice',['Visible only for Owner, Supervisor, Accountant (<code>r.role</code>)', 'Data from flow PA3 → <code>colOrders</code>', 'Left stripe colour = state: green confirmed, amber needs date, red late or on hold'],
+  phone(nav('Orders','Raj Sharma · Owner') + `<div class="content">
+   <div class="tiles"><div class="tile"><span class="small">Open</span><span class="big">2</span></div><div class="tile"><span class="small">Need date</span><span class="big" style="color:var(--amber)">1</span></div><div class="tile"><span class="small">Late</span><span class="big" style="color:var(--green)">0</span></div></div>
+   <div class="card stripe"><div class="row"><b class="tn">SAL-ORD-2026-00004</b><span class="chip c-ok">Confirmed</span></div><span class="small">C01 · Doon Home Distributors</span><div class="track"><i style="width:62%"></i></div><div class="row small"><b class="tn" style="color:var(--ink)">₹42,100</b><span>62% made · due 12 Dec</span></div></div>
+   <div class="card stripe" style="border-left-color:var(--amber)"><div class="row"><b class="tn">SAL-ORD-2026-00005</b><span class="chip c-wait">Needs owner date</span></div><span class="small">C02 · Craft Lane Exports (example)</span><div class="row small"><b class="tn" style="color:var(--ink)">₹18,600</b><span>Suggested 19 Dec</span></div></div></div>` + tabs(OT,'orders'))],
+ ['7 · Money to collect','scrDues',['Big total: <code>Text(Value(o.to_collect),"₹#,##,##0")</code>', 'Bar = 3 rectangles sized by ageing band', 'Red = past the MSMED 45-day limit; reminders are approved on Telegram'],
+  phone(nav('Money to collect','Buyers must pay within 45 days') + `<div class="content">
+   <div class="card"><span class="small">Outstanding</span><span class="big" style="font-size:30px">₹10,040</span>
+    <div class="stack"><i style="width:68%;background:var(--amber)"></i><i style="width:32%;background:var(--red)"></i></div>
+    <div class="row small"><span>15–45 days ₹6,800</span><span style="color:var(--red)">45+ days ₹3,240</span></div></div>
+   <div class="card"><div class="row"><b class="tn">SINV-26-00004</b><span class="chip c-bad">50 days</span></div><div class="row small"><span>C01 · Doon Home</span><b class="tn" style="color:var(--ink)">₹3,240</b></div><div class="row small"><span>MSMED interest so far</span><span style="color:var(--red);font-weight:600">+₹7</span></div></div>
+   <div class="card"><div class="row"><b class="tn">SINV-26-00003</b><span class="chip c-wait">20 days</span></div><div class="row small"><span>C01 · Doon Home</span><b class="tn" style="color:var(--ink)">₹6,800</b></div></div></div>` + tabs(OT,'money'))],
+ ['8 · Approvals','scrAppr',['Read-only list from PA3 <code>approvals</code>', 'Approve / Reject stays on Telegram: one tested path writes ERPNext time logs (R4)', 'Button: <code>Launch("https://t.me/bdtgrp_bot")</code>'],
+  phone(nav('Approvals','1 report waiting') + `<div class="content">
+   <div class="card"><div class="item"><div class="av" style="width:38px;height:38px;font-size:13px">ML</div><div class="t"><div class="row"><b>Mohan Lal</b><span class="small">10 min ago</span></div><span class="small">Serving tray · Fit handles</span></div></div><div class="track"><i style="width:76%;background:var(--amber)"></i></div><div class="row small"><span>Reports <b class="tn" style="color:var(--ink)">38 / 50</b></span><span class="chip c-wait">Waiting</span></div></div>
+   <p class="small" style="margin:2px 4px">Approving posts the work time to ERPNext and tells the artisan.</p>
+   <div style="flex:1"></div><div class="cta">Approve on Telegram</div></div>` + tabs(OT,'check'))]
+];
+const fig = ([step, name, notes, html]) => `<figure>${html}<figcaption><span class="step">${step}</span><b>${name}</b><ul>${notes.map(n=>`<li>${n}</li>`).join('')}</ul></figcaption></figure>`;
+document.getElementById('artisan').innerHTML = ART.map(fig).join('');
+document.getElementById('office').innerHTML = OFF.map(fig).join('');
 </script>
