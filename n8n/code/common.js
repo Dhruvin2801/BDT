@@ -18,7 +18,7 @@ const tg = (method, body) => H.httpRequest({ method: 'POST', url: `https://api.t
 const iso = d => { d = new Date(d); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const wdAdd = (d, n) => { d = new Date(d); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) n--; } return d; }; // Mon-Sat
 const nice = d => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
-const rs = n => '₹' + Number(n).toLocaleString('en-IN');
+const rs = n => (Number(n) < 0 ? '−₹' : '₹') + Math.abs(Number(n)).toLocaleString('en-IN');
 const chatsFor = async role => {
   const e = await rlist('Employee', [['shivalik_bot_role', '=', role], ['status', '=', 'Active']], ['employee_name', 'shivalik_telegram_id']);
   const ids = e.map(x => x.shivalik_telegram_id).filter(Boolean);

@@ -38,11 +38,11 @@ def architecture():
         [("dist", "Distributor (buyer)"), ("sup", "Supplier (timber, hardware)"), ("own", "Owner – Raj Sharma"), ("svr", "Supervisor – Ravi Kumar (champion)"), ("art", "Artisans (11)"), ("exp", "Exporter / EU importer")])}
     CH = {k: d.box(l, 260, 80 + i * 80, 240, 56, "chan" if k != "make" else "make") for i, (k, l) in enumerate(
         [("api", "Order API + status link (N1)"), ("form", "Signed supplier form, no login (N2)"), ("tg", "Telegram bot @bdtgrp_bot (all roles)"), ("pa", "Power Apps phone app (PA1–PA3)"), ("web", "Web pages: dashboard, lot passport, EUDR pack, statement"), ("make", "Make.com – 09:00 daily trigger (N5)")])}
-    n8 = d.group("n8n 2.42.7 · 22 workflows · Render free tier", 560, 80, 300, 470, "n8n")
-    for i, l in enumerate(["N1 order intake + date check (R1, R5)", "N2 supplier confirmation + late alert (R2)", "N3 progress → supervisor approval (R4)", "N4 dispatch notice + timber lots (R3)", "N5 owner morning digest", "P1 money: dues reminders, cost alert, profit/order", "P2 EUDR pack, adoption watch"]):
+    n8 = d.group("n8n 2.42.7 · 25 workflows · Render free tier", 560, 80, 300, 530, "n8n")
+    for i, l in enumerate(["N1 order intake + date check (R1, R5)", "N2 supplier confirmation + late alert (R2)", "N3 progress → supervisor approval (R4)", "N4 dispatch notice + timber lots (R3)", "N5 owner morning digest", "P1 money: dues reminders, cost alert, profit/order", "P2 EUDR pack, adoption watch", "P3 cash forecast, piece-rate wages, scorecard"]):
         d.box(l, 575, 120 + i * 60, 270, 46, "grey")
-    db = d.box("Supabase Postgres (schema shivalik) – n8n's own data", 560, 570, 300, 46, "grey")
-    erp = d.group("ERPNext v16 + India Compliance", 900, 80, 260, 470, "erp")
+    db = d.box("Supabase Postgres (schema shivalik) – n8n's own data", 560, 630, 300, 46, "grey")
+    erp = d.group("ERPNext v16 + India Compliance", 900, 80, 260, 530, "erp")
     for i, l in enumerate(["Selling: Sales Order, Delivery Note, Sales Invoice", "Buying: Purchase Order, Receipt, Item Price", "Manufacturing: BOM, Work Order, Job Card", "Stock: Batch = timber lot passport", "Quality Inspection (moisture)", "HR: Employee ↔ Telegram ID, role", "Custom fields for rules R1–R5"]):
         d.box(l, 915, 120 + i * 60, 230, 46, "good")
     for a, b in [("dist", "api"), ("sup", "form"), ("own", "tg"), ("svr", "tg"), ("art", "tg"), ("art", "pa"), ("own", "web"), ("exp", "web")]: d.edge(P[a], CH[b], lr=True)
@@ -90,13 +90,14 @@ def order_flow():
 
 def problem_map():
     d = D("problem_map"); d.text("Research problems → what we built → design rule", 20, 0, 900)
-    rows = [("#1 Cash stuck in late payments", "P1a dues reminders + MSMED statement; dues on dashboard", "R5"),
+    rows = [("#1 Cash stuck in late payments", "P1a dues reminders + MSMED statement; P3a 13-week cash forecast", "R5"),
             ("#2 Margins lost to rising input costs", "P1b cost alert (>10%) + profit per order", "R5"),
             ("#3 Owner is the bottleneck", "N5 09:00 digest, owner dashboard, Telegram decisions", "R5"),
             ("#5 Buyers ask where timber came from (EUDR)", "Lot passport + QR, N4 dispatch lots, P2a EUDR pack", "R3"),
             ("#6 Late delivery, dates from memory", "N1 material + capacity check before any date", "R1"),
             ("Supplier delays found too late", "N2 signed confirmation form + late alert + backup", "R2"),
-            ("Work in progress invisible; count disputes", "N3 / Power Apps cumulative counts, supervisor approves", "R4"),
+            ("Work in progress invisible; count disputes", "N3 / Power Apps counts, supervisor approves; P3b piece-rate wages", "R4"),
+            ("Proving the change works", "P3c before/after scorecard measured live", "–"),
             ("#8 Staff stop using the system", "P2b adoption watch + named champion", "–"),
             ("Cheap consumables (screws, sandpaper)", "Manual two-bin, deliberately NOT in ERP", "R6")]
     for i, (p, f, r) in enumerate(rows):

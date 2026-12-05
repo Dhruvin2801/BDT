@@ -151,6 +151,18 @@ WF = {
     "shivP2usage": workflow("shivP2usage", "P2b Adoption watch: idle 48h -> champion (daily)", [
         schedule("Every hour (usage, once a day)", 60),
         code("Find people idle 48h with work waiting", js("p2_usage.js"), 260)]),
+    "shivP3cash": workflow("shivP3cash", "P3a 13-week cash forecast page", [
+        webhook("Owner opens cash forecast (GET)", "cash-forecast", method="GET", x=0),
+        code("Booked in/out + wages + overhead by week", js("v_cash.js", views=True), 260),
+        respond_html("Show forecast", 520)]),
+    "shivP3wages": workflow("shivP3wages", "P3b Piece-rate wage sheet (approved work only)", [
+        webhook("Open wage sheet (GET)", "wages", method="GET", x=0),
+        code("Approved qty x BOM minutes x hourly wage", js("v_wages.js", views=True), 260),
+        respond_html("Show wages", 520)]),
+    "shivP3scorecard": workflow("shivP3scorecard", "P3c Before / after KPI scorecard", [
+        webhook("Open scorecard (GET)", "scorecard", method="GET", x=0),
+        code("Baseline vs target vs measured now", js("v_scorecard.js", views=True), 260),
+        respond_html("Show scorecard", 520)]),
     "shivKeepAwake": workflow("shivKeepAwake", "Keep awake (Render free tier)", [
         schedule("Every 10 minutes", 10),
         code("Ping own health URL", COMMON + "\nawait H.httpRequest({ url: $env.PUBLIC_URL + '/healthz' });\nreturn [{ json: { ok: true, at: new Date().toISOString() } }];", 260)]),
@@ -177,6 +189,9 @@ NOTES = {
     "shivP1costing": ("P1b Profit per order: BOM estimate vs actual material + approved labour", 3),
     "shivP2eudr": ("P2a EUDR pack per dispatch: lots -> species, country, plot geolocation, harvest, legality; CSV + GeoJSON", 4),
     "shivP2usage": ("P2b Daily adoption watch: people idle 48h with work waiting -> champion + owner", 2),
+    "shivP3cash": ("P3a 13-week cash forecast: invoices + confirmed orders in; bills, POs, wages, overhead out; stress test a late customer", 3),
+    "shivP3wages": ("P3b Piece-rate wages: supervisor-approved qty x standard minutes (BOM) x hourly wage; CSV for payroll", 3),
+    "shivP3scorecard": ("P3c Scorecard: case-brief baseline vs target vs measured live from ERPNext", 2),
     "shivKeepAwake": ("Keep awake: pings itself every 10 min so Render's free tier never sleeps", 1),
 }
 nodes, conns = [], {}

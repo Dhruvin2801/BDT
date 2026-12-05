@@ -57,6 +57,22 @@ if (text === '/usage' || (cb && cb.data === 'menu|usage')) {
     '\n\nThe champion gets a daily alert when someone with work waiting goes quiet for 48 h.');
   return [{ json: { route: 'usage' } }];
 }
+if (text.startsWith('/cash') || (cb && cb.data === 'menu|cash')) {
+  if (role !== 'Owner' && role !== 'Accountant') { await say('Only the owner and accountant see the cash forecast.'); return [{ json: { route: 'cash-denied' } }]; }
+  const f = await cashForecast();
+  await say(`💵 Cash, next 13 weeks\nOpening ${rs(f.opening)} (${f.openingSource})\nLowest ${rs(Math.round(f.low.bal))} in week ${f.low.week} (${nice(f.low.start)})${f.firstNeg ? `\n⚠️ Runs out in week ${f.firstNeg} unless new orders are booked or dues collected` : ''}\n\n${vlinkB('cash-forecast', 'cash', {})}`, { disable_web_page_preview: true });
+  return [{ json: { route: 'cash' } }];
+}
+if (text.startsWith('/wages')) {
+  if (role !== 'Owner' && role !== 'Supervisor' && role !== 'Accountant') { await say('Wages are for owner, supervisor and accountant.'); return [{ json: { route: 'wages-denied' } }]; }
+  await say(`🧾 Piece-rate wages this month (approved work only):\n${vlinkB('wages', 'wages', {})}`, { disable_web_page_preview: true });
+  return [{ json: { route: 'wages' } }];
+}
+if (text.startsWith('/score')) {
+  if (await ownerOnly('see the scorecard')) return [{ json: { route: 'score-denied' } }];
+  await say(`📏 Before / after scorecard (live):\n${vlinkB('scorecard', 'score', {})}`, { disable_web_page_preview: true });
+  return [{ json: { route: 'score' } }];
+}
 if (/^\/(hold|resume|cancelorder)\b/.test(text)) {
   if (await ownerOnly('hold or cancel orders')) return [{ json: { route: 'hold-denied' } }];
   const [cmd, soName, ...why] = text.split(/\s+/);

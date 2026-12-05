@@ -27,6 +27,9 @@ const lines = [`☀️ Good morning — Shivalik digest ${nice(today)}`, '',
   `🚚 Purchase orders: ${d.open_pos} open · ${d.pos_unconfirmed} not confirmed · ${d.pos_late} late`,
   `👷 Job reports to approve: ${d.jobs_awaiting_review} · problems: ${d.jobs_with_problem}`,
   `💰 To collect: ${rs(recv)} · 15–45 days: ${d.invoices_15_45_days} · over 45 days (MSMED interest risk): ${d.invoices_over_45_days}`];
+const cf = await cashForecast();
+d.cash_low = Math.round(cf.low.bal); d.cash_low_week = cf.low.week; d.cash_runs_out_week = cf.firstNeg;
+lines.push(`💵 Cash low point next 13 weeks: ${rs(d.cash_low)} (week ${cf.low.week})${cf.firstNeg ? ' ⚠️ runs out in week ' + cf.firstNeg : ''}`);
 if (lateSO.length) lines.push('', '⚠️ Late: ' + lateSO.map(s => `${s.name} (${s.customer})`).join(', '));
 const text = lines.join('\n');
 if (q.send === '1') for (const c of await chatsFor('Owner')) await tg('sendMessage', { chat_id: c, text });

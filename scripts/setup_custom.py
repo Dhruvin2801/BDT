@@ -89,6 +89,20 @@ def quality():
     print("= timber items require a moisture inspection at receipt")
 
 
+def workstation_rates():
+    """Hourly cost per workstation = labour Rs 35/h (case brief: ~Rs 270/day artisan earning) + power/tools by machine use.
+    Used by job-card costing (P1b) and the profit-per-order page. ERPNext v16 sums Workstation Operating Components."""
+    for c in ["Labour", "Power and tools"]:
+        ensure("Workstation Operating Component", c, {"component_name": c})
+    R = {"Cutting": (35, 20), "Sanding": (35, 10), "Assembly": (35, 5), "Finishing": (35, 10), "Carving and Engraving": (40, 10),
+         "QC": (35, 5), "Packing": (30, 5), "Drying and Curing": (0, 0)}
+    for ws, (lab, pw) in R.items():
+        rows = [{"operating_component": "Labour", "operating_cost": lab}, {"operating_component": "Power and tools", "operating_cost": pw}] if lab else []
+        update("Workstation", ws, {"workstation_costs": rows})
+        print(f"= workstation {ws}: Rs {lab + pw}/h")
+
+
 if __name__ == "__main__":
     custom_fields()
+    workstation_rates()
     quality()

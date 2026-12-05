@@ -5,7 +5,7 @@ const sos = one ? [{ name: one }] : await rlist('Sales Order', [['docstatus', '=
 const rows = [];
 for (const s of sos) rows.push(await orderCost(s.name));
 const flag = r => r.variance === null ? ['#888', 'Not started'] : r.variance > 10 ? ['#c0392b', `Over estimate +${r.variance}%`] : r.variance < -10 ? ['#d68910', `Under estimate ${r.variance}% (check data)`] : ['#2f8a46', `Within ±10% (${r.variance}%)`];
-let h = `<div class="card"><p class="muted">Estimate = default BOM cost × qty (built on the "Standard Buying" prices). Actual = timber/hardware issued to the order's work orders + labour from approved job-card time × workstation hour rate. A gap over 10% means the costing basis is wrong – re-quote new orders.</p></div>`;
+let h = `<div class="card"><p class="muted">Estimate = BOM materials × qty (at "Standard Buying" prices) + planned labour (standard time × workstation rate). Actual = timber/hardware issued to the order's work orders + labour from approved job-card time × workstation hour rate. A gap over 10% means the costing basis is wrong – re-quote new orders.</p></div>`;
 h += rows.map(r => { const [col, txt] = flag(r);
   return `<div class="card"><b>${esc(r.so)}</b> · ${esc(r.customer)} <span class="muted">(${esc(r.status)})</span>
 <table><tr><td class="muted">Order value</td><td style="text-align:right">${rs(r.revenue)}</td></tr>

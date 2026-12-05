@@ -19,3 +19,14 @@
 - Company is GST Unregistered, so invoices carry no GST.
 - Postings use the run date; job-card times are logged sequentially from 09:00.
 | 2026-12-04 | N1 order intake via public webhook (ngrok): wrong key, bad SKU + negative qty, valid order, exact repeat, same ref with changed items, status lookup | 6/6 as designed | 401; 400 with details, nothing created; 202 draft SAL-ORD-2026-00004 "Date suggested"; 200 duplicate with original ref; 409 conflict + comment on the order; status shows no date until owner confirms |
+| 2026-12-05 | Live pages on Render: owner dashboard, profit per order, buyer statement, lot passport, QR labels, supplier form | 6/6 HTTP 200, correct figures | `docs/images/pages/` |
+| 2026-12-05 | PA1 `mobile-jobs` (HR-EMP-00005) and PA3 `mobile-office` (HR-EMP-00001) | 2/2 | 1 open job for Mohan Lal; office view with SAL-ORD-2026-00004 and ₹10,040 dues |
+| 2026-12-05 | CORS preflight from a browser origin (Lovable fallback) | Pass | 204 with allow-origin, x-api-key allowed |
+| 2026-12-05 | P3a cash forecast, P3a stress test (C01 +30 days), P3b wages, P3c scorecard, N5 digest with cash line | 5/5 | cash runs out week 8 on booked business; wages ₹394 for Mohan Lal; scorecard: 8 of 9 measurable KPIs on target (invoice-after-dispatch waits for a dispatch) |
+| 2026-12-05 | Profit per order after workstation rates (₹35–55/h) | Pass | est ₹25,002 (materials + planned labour) vs actual ₹23,655 so far, within ±10% |
+| 2026-12-05 | Cost-benefit workbook formulas vs Python model | Match | NPV −1.70 / 11.06 / 23.51 ₹ lakh in both |
+
+## Data fixes on 5 Dec
+- Workstation hour rates were ₹0 (ERPNext v16 sums operating components): set Labour + Power and tools per workstation (`setup_custom.py workstation_rates`).
+- PUR-ORD-2026-00017 (S01, late) closed after the switch to S02 (PUR-ORD-2026-00018), with a comment; it no longer counts as cash out.
+- PO-JOB00010 time log linked to Mohan Lal (HR-EMP-00005) so piece-rate pay is attributed; new approvals record the artisan automatically.

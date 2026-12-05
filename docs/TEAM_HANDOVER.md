@@ -13,7 +13,7 @@
 
 n8n is on Render's free plan, so the first page load can take about 1 minute.
 
-## n8n workflows (files in `n8n/workflows/`; one-canvas view in `n8n/shivalik_all_flows_combined.json`)
+## n8n workflows – 25 live (files in `n8n/workflows/`; one-canvas view in `n8n/shivalik_all_flows_combined.json`)
 | Workflow | Trigger | What it does | Rule |
 |---|---|---|---|
 | N1 Order Intake | POST /webhook/n1-order | Distributor order → draft Sales Order → material + capacity check → suggested date → owner confirms on Telegram | R1, R5 |
@@ -32,6 +32,10 @@ n8n is on Render's free plan, so the first page load can take about 1 minute.
 | P1b Profit per order | /webhook/job-cost | BOM estimate vs actual (material + approved labour), margin, variance flag | – |
 | P2a EUDR pack | /webhook/eudr | Per dispatch: lots → species, country, plot GPS, harvest, legality; CSV + GeoJSON + print | R3 |
 | P2b Adoption watch | daily | Anyone idle 48 h with work waiting → champion (Ravi Kumar) + owner | – |
+| P3a Cash forecast | /webhook/cash-forecast | 13 weeks of money in/out, low point, week cash runs out, late-customer stress test | R5 |
+| P3b Piece-rate wages | /webhook/wages | Approved counts × standard minutes × ₹35/h per artisan; CSV for payroll | R4 |
+| P3c Scorecard | /webhook/scorecard | Before / target / now for 11 KPIs, measured live | – |
+| PA3 Mobile office | /webhook/mobile-office | Orders, dues, approvals for the Power Apps office screen | R5 |
 | Keep Awake | every 10 min | Stops Render from sleeping | – |
 
 ## ERPNext contents
@@ -47,19 +51,26 @@ n8n is on Render's free plan, so the first page load can take about 1 minute.
 - Suggested screens: artisan "my jobs + report qty"; office "order status: confirmed / on hold / cancelled" (priority P3 in the round 2 report).
 
 ## For the report team
+- **Start with `docs/PROJECT_REPORT.md`** (everything, with screenshots) and `docs/COST_BENEFIT.md` (the cost-benefit section the guidelines require; the Excel is `data/cost_benefit.xlsx`).
+- Implementation roadmap table: PROJECT_REPORT section 16. KPIs / expected outcomes: section 15.
+- AI declaration input: `docs/AI_USAGE_LOG.md`.
 - Evidence: `docs/TEST_LOG.md`, `data/last_spine_run.txt` (23/23 end-to-end pass).
 - Problem research: both research reports above (the round 2 report has the ranked pain list and the gap analysis).
 - Rules R1–R6 and flows N1–N5 are in the roadmap docx.
 - The report prose must be written by the team (AI cap 19%).
 
-## Owner bot commands added (P1/P2)
-/dues · /cost [order] · /eudr [dispatch] · /usage · /hold, /resume, /cancelorder <order> <reason>
+## Owner bot commands added (P1–P3)
+/dues · /cost [order] · /eudr [dispatch] · /usage · /cash · /wages · /score · /hold, /resume, /cancelorder <order> <reason>
 
 ## Built from the round 2 gap analysis (5 Dec)
 1. ✅ Receivables ageing + reminders (day 15 / day 45, MSMED interest), owner approves.
 2. ✅ Job costing per order: estimated vs actual, purchase-price alert above 10%.
 3. ✅ EUDR export pack from the lot passport (PDF + CSV + GeoJSON).
 4. ✅ Usage tracking: alert the champion if no updates for 48 hours.
+5. ✅ 13-week cash forecast with stress test (P3a).
+6. ✅ Piece-rate wage sheet from approved counts (P3b).
+7. ✅ Before/after scorecard (P3c).
+8. ✅ Cost-benefit model: `docs/COST_BENEFIT.md` + `data/cost_benefit.xlsx` (base payback ~4 months, NPV ₹11.1 lakh).
 
 Demo data for these: `python scripts/demo_money.py` (two older invoices, lot origin + plot GPS, champion).
 Still placeholder: GST e-invoice / e-way bill (India Compliance app, needs GSTIN).

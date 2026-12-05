@@ -88,7 +88,9 @@ if (cb && /^n3[ar]\|/.test(cb.data || '')) {
   if (add <= 0) { await say(`Already posted up to ${logged}.`); return [{ json: { route: 'n3-already' } }]; }
   const mins = Math.max(1, Math.round((jc.time_required || jc.for_quantity) / jc.for_quantity * add));
   const end = new Date(), start = new Date(end.getTime() - mins * 60000);
-  const logs = (jc.time_logs || []).concat([{ from_time: nowStr(start), to_time: nowStr(end), time_in_mins: mins, completed_qty: add }]);
+  const repName = (jc.shivalik_reported_by || '').replace(/\s*\(.*\)$/, '').trim();
+  const repEmp = repName ? (await rlist('Employee', [['employee_name', '=', repName]], ['name']))[0] : null; // piece-rate wages need the artisan on the time log
+  const logs = (jc.time_logs || []).concat([{ from_time: nowStr(start), to_time: nowStr(end), time_in_mins: mins, completed_qty: add, ...(repEmp ? { employee: repEmp.name } : {}) }]);
   let closed = false;
   try {
     await rupd('Job Card', jcName, { time_logs: logs, shivalik_review_status: 'Approved' });
