@@ -2,7 +2,7 @@
 Workflows are imported inactive; no credentials or env needed."""
 import json, pathlib, requests, re
 from playwright.sync_api import sync_playwright
-ROOT = pathlib.Path(__file__).resolve().parent.parent; IMG = ROOT / "docs" / "images" / "n8n"; IMG.mkdir(parents=True, exist_ok=True)
+ROOT = pathlib.Path(__file__).resolve().parent.parent; IMG = ROOT / "docs" / "images" / "n8n_full"; IMG.mkdir(parents=True, exist_ok=True)
 B = "http://localhost:5690"; EMAIL, PW = "shots@local.test", "Shots-only-123"
 s = requests.Session()
 r = s.post(f"{B}/rest/owner/setup", json={"email": EMAIL, "firstName": "Shot", "lastName": "Local", "password": PW})
@@ -19,14 +19,13 @@ with sync_playwright() as p:
     br = p.chromium.launch(channel="chrome", headless=True)
     for stem, wid in ids:
         big = stem.startswith("shivalik_all")
-        ctx = br.new_context(viewport={"width": 1600, "height": 3200 if big else 700}, device_scale_factor=2)
+        ctx = br.new_context(viewport={"width": 1920, "height": 1080}, device_scale_factor=2 if big else 1.5)
         ctx.add_cookies([{"name": c.name, "value": c.value, "url": B} for c in s.cookies])
         pg = ctx.new_page(); pg.goto(f"{B}/workflow/{wid}"); pg.wait_for_selector(".vue-flow__node", timeout=60000); pg.wait_for_timeout(2500)
         for sel in ["button:has-text('Got it')", "[aria-label='Close']", "button:has-text('Skip')"]:
             try: pg.locator(sel).first.click(timeout=600)
             except Exception: pass
         pg.mouse.click(5, 300); pg.keyboard.press("Shift+1") ; pg.keyboard.press("1"); pg.wait_for_timeout(1500)
-        canvas = pg.locator(".vue-flow").first
-        canvas.screenshot(path=str(IMG / f"{stem}.png")); print("saved", stem)
+        pg.screenshot(path=str(IMG / f"{stem}.png")); print("saved", stem)  # full editor window
         ctx.close()
     br.close()

@@ -27,7 +27,7 @@
 | On-time in-full after | 75.0% | 85.0% | 90.0% | % | R1 date check + R2 supplier alerts; roadmap target 85%; vendor job-shop cases 75%→93% |
 | Distributor deduction on late orders | 3.0% | 3.0% | 3.0% | % of order | Case brief (A) |
 | Volume distributor threatens to move | 30.0% | 30.0% | 30.0% | % | Case brief (A) |
-| Probability the system prevents that loss | 10.0% | 25.0% | 50.0% | % | Judgement: delivery is necessary but not sufficient to keep the buyer; expected value, not certainty |
+| Probability the system keeps the distributor volume | 10.0% | 25.0% | 50.0% | % | Judgement: delivery is necessary but not sufficient to keep the buyer; expected value, not certainty |
 | Owner hours saved per week | 4 | 6 | 8 | h/week | Brief target 12 → 4 h; digest, dashboard, supplier links replace calls |
 | Value of an owner hour | 500 | 500 | 500 | ₹/h | Case brief (A) |
 | Spend exposed to unpriced cost rises | 2.0% | 2.0% | 2.0% | % of material | Saharanpur inputs +20–30% (ETV Bharat 2026): ~10% of items rise ~20% mid-year |
@@ -104,7 +104,7 @@ Each input moved alone to its conservative and optimistic value:
 
 | Input | NPV if conservative | NPV if optimistic | Swing |
 |---|---|---|---|
-| Probability the system prevents that loss | 9.28 | 14.04 | 4.75 |
+| Probability the system keeps the distributor volume | 9.28 | 14.04 | 4.75 |
 | Benefit realised in year 1 | 9.76 | 12.37 | 2.60 |
 | Timber wastage cut | 10.45 | 12.92 | 2.48 |
 | Owner hours saved per week | 10.08 | 12.05 | 1.96 |

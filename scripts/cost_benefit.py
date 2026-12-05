@@ -27,7 +27,7 @@ INPUTS = [
     ("otif1", "On-time in-full after", (0.75, 0.85, 0.90), "%", "R1 date check + R2 supplier alerts; roadmap target 85%; vendor job-shop cases 75%→93%"),
     ("ded", "Distributor deduction on late orders", (0.03, 0.03, 0.03), "% of order", "Case brief (A)"),
     ("risk", "Volume distributor threatens to move", (0.30, 0.30, 0.30), "%", "Case brief (A)"),
-    ("prob", "Probability the system prevents that loss", (0.10, 0.25, 0.50), "%", "Judgement: delivery is necessary but not sufficient to keep the buyer; expected value, not certainty"),
+    ("prob", "Probability the system keeps the distributor volume", (0.10, 0.25, 0.50), "%", "Judgement: delivery is necessary but not sufficient to keep the buyer; expected value, not certainty"),
     ("hrs", "Owner hours saved per week", (4, 6, 8), "h/week", "Brief target 12 → 4 h; digest, dashboard, supplier links replace calls"),
     ("hv", "Value of an owner hour", (500, 500, 500), "₹/h", "Case brief (A)"),
     ("exp", "Spend exposed to unpriced cost rises", (0.02, 0.02, 0.02), "% of material", "Saharanpur inputs +20–30% (ETV Bharat 2026): ~10% of items rise ~20% mid-year"),

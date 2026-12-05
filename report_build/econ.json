@@ -1,0 +1,760 @@
+{
+ "scen": [
+  "Conservative",
+  "Base",
+  "Optimistic"
+ ],
+ "inputs": [
+  {
+   "key": "T",
+   "label": "Annual turnover",
+   "vals": [
+    180,
+    180,
+    180
+   ],
+   "unit": "₹ lakh",
+   "src": "Case brief (A): micro enterprise scale, ~₹1.8 crore"
+  },
+  {
+   "key": "dist",
+   "label": "Distributor share of turnover",
+   "vals": [
+    0.7,
+    0.7,
+    0.7
+   ],
+   "unit": "%",
+   "src": "Case brief (A): C01 ≈ 70% of revenue"
+  },
+  {
+   "key": "gm",
+   "label": "Gross margin",
+   "vals": [
+    0.16,
+    0.16,
+    0.16
+   ],
+   "unit": "%",
+   "src": "UP MSME wood-unit project report: 15–17%"
+  },
+  {
+   "key": "mat",
+   "label": "Material spend as share of turnover",
+   "vals": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "unit": "%",
+   "src": "Measured in ERPNext: BOM materials ₹20,895 on ₹42,100 order = 49.6%"
+  },
+  {
+   "key": "timber",
+   "label": "Timber share of turnover",
+   "vals": [
+    0.35,
+    0.35,
+    0.35
+   ],
+   "unit": "%",
+   "src": "Case brief (A)"
+  },
+  {
+   "key": "r",
+   "label": "Cost of capital",
+   "vals": [
+    0.12,
+    0.12,
+    0.12
+   ],
+   "unit": "%/yr",
+   "src": "Case brief: MSME working-capital rate 12% (informal credit 30–60% per NITI → upside not counted)"
+  },
+  {
+   "key": "dso0",
+   "label": "Debtor days today",
+   "vals": [
+    60,
+    60,
+    60
+   ],
+   "unit": "days",
+   "src": "Case brief (A); research: Indian micro firms ~75 days"
+  },
+  {
+   "key": "dso1",
+   "label": "Debtor days after reminders",
+   "vals": [
+    52,
+    45,
+    40
+   ],
+   "unit": "days",
+   "src": "MSMED/43B(h) 45-day limit; day-15/45 reminders with interest shown (P1a)"
+  },
+  {
+   "key": "otif0",
+   "label": "On-time in-full today",
+   "vals": [
+    0.577,
+    0.577,
+    0.577
+   ],
+   "unit": "%",
+   "src": "Measured on 220 synthetic 2025-26 orders (analytics/out/kpi_baseline.csv)"
+  },
+  {
+   "key": "otif1",
+   "label": "On-time in-full after",
+   "vals": [
+    0.75,
+    0.85,
+    0.9
+   ],
+   "unit": "%",
+   "src": "R1 date check + R2 supplier alerts; roadmap target 85%; vendor job-shop cases 75%→93%"
+  },
+  {
+   "key": "ded",
+   "label": "Distributor deduction on late orders",
+   "vals": [
+    0.03,
+    0.03,
+    0.03
+   ],
+   "unit": "% of order",
+   "src": "Case brief (A)"
+  },
+  {
+   "key": "risk",
+   "label": "Volume distributor threatens to move",
+   "vals": [
+    0.3,
+    0.3,
+    0.3
+   ],
+   "unit": "%",
+   "src": "Case brief (A)"
+  },
+  {
+   "key": "prob",
+   "label": "Probability the system keeps the distributor volume",
+   "vals": [
+    0.1,
+    0.25,
+    0.5
+   ],
+   "unit": "%",
+   "src": "Judgement: delivery is necessary but not sufficient to keep the buyer; expected value, not certainty"
+  },
+  {
+   "key": "hrs",
+   "label": "Owner hours saved per week",
+   "vals": [
+    4,
+    6,
+    8
+   ],
+   "unit": "h/week",
+   "src": "Brief target 12 → 4 h; digest, dashboard, supplier links replace calls"
+  },
+  {
+   "key": "hv",
+   "label": "Value of an owner hour",
+   "vals": [
+    500,
+    500,
+    500
+   ],
+   "unit": "₹/h",
+   "src": "Case brief (A)"
+  },
+  {
+   "key": "exp",
+   "label": "Spend exposed to unpriced cost rises",
+   "vals": [
+    0.02,
+    0.02,
+    0.02
+   ],
+   "unit": "% of material",
+   "src": "Saharanpur inputs +20–30% (ETV Bharat 2026): ~10% of items rise ~20% mid-year"
+  },
+  {
+   "key": "rec",
+   "label": "Share recovered by re-quoting after cost alert",
+   "vals": [
+    0.25,
+    0.5,
+    0.75
+   ],
+   "unit": "%",
+   "src": "P1b alert at >10% over costing basis; owner re-prices new orders"
+  },
+  {
+   "key": "waste",
+   "label": "Timber wastage cut",
+   "vals": [
+    0.01,
+    0.015,
+    0.03
+   ],
+   "unit": "share of timber",
+   "src": "Brief assumed 3 points; yield known from BOM vs actual per order"
+  },
+  {
+   "key": "emerg",
+   "label": "Emergency-buying cost today",
+   "vals": [
+    0.29,
+    0.29,
+    0.29
+   ],
+   "unit": "₹ lakh/yr",
+   "src": "Case brief: 4 events/month × ₹600"
+  },
+  {
+   "key": "idle",
+   "label": "Artisan idle time today",
+   "vals": [
+    0.28,
+    0.28,
+    0.28
+   ],
+   "unit": "₹ lakh/yr",
+   "src": "Case brief: 8 people × 2 h/week × 50 × ₹35"
+  },
+  {
+   "key": "avoid",
+   "label": "Share of emergency buying / idle time avoided",
+   "vals": [
+    0.5,
+    0.75,
+    1.0
+   ],
+   "unit": "%",
+   "src": "Shortages known at order time (N1), supplier delays known early (N2)"
+  },
+  {
+   "key": "pay",
+   "label": "Artisan payroll",
+   "vals": [
+    8.91,
+    8.91,
+    8.91
+   ],
+   "unit": "₹ lakh/yr",
+   "src": "11 artisans × ₹270/day × 300 days (IHD/CCI craft wage study)"
+  },
+  {
+   "key": "disp",
+   "label": "Payroll lost to count disputes / over-reporting",
+   "vals": [
+    0.005,
+    0.01,
+    0.02
+   ],
+   "unit": "%",
+   "src": "Approved counts only (R4) + piece-rate sheet (P3b)"
+  },
+  {
+   "key": "y1",
+   "label": "Benefit realised in year 1",
+   "vals": [
+    0.4,
+    0.6,
+    0.8
+   ],
+   "unit": "%",
+   "src": "Adoption ramp; World Bank RCT decay without a champion"
+  },
+  {
+   "key": "y2",
+   "label": "Benefit realised in year 2",
+   "vals": [
+    0.7,
+    0.9,
+    1.0
+   ],
+   "unit": "%",
+   "src": "Champion + usage watch (P2b) sustain use"
+  },
+  {
+   "key": "y3",
+   "label": "Benefit realised in year 3",
+   "vals": [
+    0.8,
+    1.0,
+    1.0
+   ],
+   "unit": "%",
+   "src": ""
+  },
+  {
+   "key": "cons_days",
+   "label": "Implementation partner days",
+   "vals": [
+    15,
+    10,
+    6
+   ],
+   "unit": "days",
+   "src": "Brief: 15 days; workflows already built and reusable, so fewer days"
+  },
+  {
+   "key": "cons_rate",
+   "label": "Partner day rate",
+   "vals": [
+    10000,
+    8000,
+    7000
+   ],
+   "unit": "₹/day",
+   "src": "Indian ERPNext partner rates (assumption)"
+  },
+  {
+   "key": "staff_setup",
+   "label": "Staff time for data + yield study",
+   "vals": [
+    0.1,
+    0.06,
+    0.04
+   ],
+   "unit": "₹ lakh",
+   "src": "Supervisor 40 h × ₹75 + accountant 40 h × ₹62"
+  },
+  {
+   "key": "train",
+   "label": "Training (14 staff × 2 half-days + trainer)",
+   "vals": [
+    0.15,
+    0.12,
+    0.08
+   ],
+   "unit": "₹ lakh",
+   "src": "14 × 8 h × ₹35 lost output + 2 trainer days"
+  },
+  {
+   "key": "devices",
+   "label": "Devices: 3 phones, label printer, moisture meter",
+   "vals": [
+    0.36,
+    0.3,
+    0.2
+   ],
+   "unit": "₹ lakh",
+   "src": "3 × ₹7,000 + ₹6,000 + ₹2,500 (+contingency)"
+  },
+  {
+   "key": "erp",
+   "label": "ERPNext hosting (Frappe Cloud)",
+   "vals": [
+    3600,
+    1500,
+    830
+   ],
+   "unit": "₹/month",
+   "src": "Frappe Cloud published plans ₹410–3,600/month"
+  },
+  {
+   "key": "n8n",
+   "label": "n8n hosting (small server)",
+   "vals": [
+    1200,
+    600,
+    500
+   ],
+   "unit": "₹/month",
+   "src": "Render starter ≈ US$7; VPS ≈ ₹500"
+  },
+  {
+   "key": "pa_users",
+   "label": "Power Apps Premium users",
+   "vals": [
+    3,
+    0,
+    0
+   ],
+   "unit": "users",
+   "src": "Base: artisans on Telegram, office on web pages; Power Apps only if Microsoft app is mandated"
+  },
+  {
+   "key": "pa_price",
+   "label": "Power Apps Premium price",
+   "vals": [
+    1870,
+    1870,
+    1870
+   ],
+   "unit": "₹/user/month",
+   "src": "US$22/user/month from 1 Jan 2027 × ₹85"
+  },
+  {
+   "key": "amc",
+   "label": "Support / AMC",
+   "vals": [
+    1.0,
+    0.48,
+    0.24
+   ],
+   "unit": "₹ lakh/yr",
+   "src": "Partner 0.25–1 day a month"
+  },
+  {
+   "key": "champ",
+   "label": "Champion time (supervisor 2 h/week)",
+   "vals": [
+    0.1,
+    0.075,
+    0.05
+   ],
+   "unit": "₹ lakh/yr",
+   "src": "2 h × 50 weeks × ₹75"
+  },
+  {
+   "key": "cons",
+   "label": "Labels, consumables",
+   "vals": [
+    0.04,
+    0.02,
+    0.02
+   ],
+   "unit": "₹ lakh/yr",
+   "src": "QR labels for timber lots"
+  }
+ ],
+ "ben": [
+  {
+   "label": "Faster collection (interest on cash freed)",
+   "formula": "T*(dso0-dso1)/365*r",
+   "feature": "P1a reminders + statement",
+   "kpi": "Debtor days",
+   "vals": [
+    0.4734246575342465,
+    0.8876712328767123,
+    1.1835616438356165
+   ]
+  },
+  {
+   "label": "Fewer late-delivery deductions",
+   "formula": "T*dist*((1-otif0)-(1-otif1))*ded",
+   "feature": "N1 check (R1), N2 alerts (R2)",
+   "kpi": "OTIF %",
+   "vals": [
+    0.6539400000000001,
+    1.0319399999999999,
+    1.22094
+   ]
+  },
+  {
+   "label": "Distributor volume kept (risk-weighted)",
+   "formula": "T*dist*risk*gm*prob",
+   "feature": "On-time + traceability (R3) + dispatch notice",
+   "kpi": "Distributor share",
+   "vals": [
+    0.6048,
+    1.512,
+    3.024
+   ]
+  },
+  {
+   "label": "Owner time freed",
+   "formula": "hrs*50*hv/100000",
+   "feature": "N5 digest, dashboard, bot",
+   "kpi": "Owner diary hours",
+   "vals": [
+    1.0,
+    1.5,
+    2.0
+   ]
+  },
+  {
+   "label": "Margin kept by re-quoting after cost rises",
+   "formula": "T*mat*exp*rec",
+   "feature": "P1b cost alert + profit per order",
+   "kpi": "Actual vs estimate %",
+   "vals": [
+    0.45,
+    0.9,
+    1.35
+   ]
+  },
+  {
+   "label": "Less timber wastage",
+   "formula": "T*timber*waste",
+   "feature": "BOM yields, lot passport, costing",
+   "kpi": "Timber used per piece",
+   "vals": [
+    0.6299999999999999,
+    0.9449999999999998,
+    1.8899999999999997
+   ]
+  },
+  {
+   "label": "Less emergency buying",
+   "formula": "emerg*avoid",
+   "feature": "N1 shortages → POs",
+   "kpi": "Rush POs per month",
+   "vals": [
+    0.145,
+    0.21749999999999997,
+    0.29
+   ]
+  },
+  {
+   "label": "Less artisan idle time",
+   "formula": "idle*avoid",
+   "feature": "N2 early supplier dates",
+   "kpi": "Idle hours logged",
+   "vals": [
+    0.14,
+    0.21000000000000002,
+    0.28
+   ]
+  },
+  {
+   "label": "Fewer piece-count disputes",
+   "formula": "pay*disp",
+   "feature": "R4 approvals + P3b wages",
+   "kpi": "Disputes per month",
+   "vals": [
+    0.04455,
+    0.0891,
+    0.1782
+   ]
+  }
+ ],
+ "one": [
+  {
+   "label": "Implementation partner",
+   "vals": [
+    1.5,
+    0.8,
+    0.42
+   ]
+  },
+  {
+   "label": "Staff time: data + yield study",
+   "vals": [
+    0.1,
+    0.06,
+    0.04
+   ]
+  },
+  {
+   "label": "Training",
+   "vals": [
+    0.15,
+    0.12,
+    0.08
+   ]
+  },
+  {
+   "label": "Devices",
+   "vals": [
+    0.36,
+    0.3,
+    0.2
+   ]
+  }
+ ],
+ "run": [
+  {
+   "label": "ERPNext hosting",
+   "vals": [
+    0.432,
+    0.18,
+    0.0996
+   ]
+  },
+  {
+   "label": "n8n hosting",
+   "vals": [
+    0.144,
+    0.072,
+    0.06
+   ]
+  },
+  {
+   "label": "Power Apps licences",
+   "vals": [
+    0.6732,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "label": "Support / AMC",
+   "vals": [
+    1.0,
+    0.48,
+    0.24
+   ]
+  },
+  {
+   "label": "Champion time",
+   "vals": [
+    0.1,
+    0.075,
+    0.05
+   ]
+  },
+  {
+   "label": "Labels, consumables",
+   "vals": [
+    0.04,
+    0.02,
+    0.02
+   ]
+  }
+ ],
+ "tot": [
+  {
+   "B": 4.141714657534246,
+   "O": 2.11,
+   "R": 2.3892,
+   "yrs": [
+    -0.7325141369863017,
+    0.5100002602739719,
+    0.9241717260273967
+   ],
+   "npv": -1.6996542142382896,
+   "pay": null,
+   "roi": -0.1518002663064729,
+   "freed": 3.9452054794520546,
+   "ramp": [
+    0.4,
+    0.7,
+    0.8
+   ]
+  },
+  {
+   "B": 7.293211232876712,
+   "O": 1.28,
+   "R": 0.827,
+   "yrs": [
+    3.548926739726027,
+    5.736890109589041,
+    6.466211232876712
+   ],
+   "npv": 11.064619694339328,
+   "pay": 4.3,
+   "roi": 3.847920255834028,
+   "freed": 7.397260273972603,
+   "ramp": [
+    0.6,
+    0.9,
+    1.0
+   ]
+  },
+  {
+   "B": 11.416701643835616,
+   "O": 0.74,
+   "R": 0.46959999999999996,
+   "yrs": [
+    8.663761315068493,
+    10.947101643835616,
+    10.947101643835616
+   ],
+   "npv": 23.514394302450672,
+   "pay": 1.0,
+   "roi": 13.876565805444773,
+   "freed": 9.863013698630137,
+   "ramp": [
+    0.8,
+    1.0,
+    1.0
+   ]
+  }
+ ],
+ "tornado": [
+  {
+   "label": "Probability the system keeps the distributor volume",
+   "lo": 9.281999796380147,
+   "hi": 14.035652857604633,
+   "sw": 4.753653061224487
+  },
+  {
+   "label": "Benefit realised in year 1",
+   "lo": 9.762260545611344,
+   "hi": 12.366978843067313,
+   "sw": 2.6047182974559693
+  },
+  {
+   "label": "Timber wastage cut",
+   "lo": 10.445654451992391,
+   "hi": 12.921515421380144,
+   "sw": 2.475860969387753
+  },
+  {
+   "label": "Owner hours saved per week",
+   "lo": 10.08213518267752,
+   "hi": 12.047104206001135,
+   "sw": 1.964969023323615
+  },
+  {
+   "label": "Support / AMC",
+   "lo": 9.815667434864109,
+   "hi": 11.641059198712506,
+   "sw": 1.8253917638483976
+  },
+  {
+   "label": "Share recovered by re-quoting after cost alert",
+   "lo": 10.180383633843702,
+   "hi": 11.948855754834955,
+   "sw": 1.7684721209912535
+  },
+  {
+   "label": "Power Apps Premium users",
+   "lo": 9.447706884572565,
+   "hi": 11.064619694339328,
+   "sw": 1.616912809766763
+  },
+  {
+   "label": "Debtor days after reminders",
+   "lo": 10.250638005773492,
+   "hi": 11.64603518617207,
+   "sw": 1.395397180398577
+  },
+  {
+   "label": "On-time in-full after",
+   "lo": 10.321861403523,
+   "hi": 11.435998839747493,
+   "sw": 1.1141374362244925
+  },
+  {
+   "label": "Implementation partner days",
+   "lo": 10.664619694339327,
+   "hi": 11.384619694339328,
+   "sw": 0.7200000000000006
+  }
+ ],
+ "breakeven_cons_benefit": 5.28656919300399,
+ "dcf_base": [
+  {
+   "year": 0,
+   "cf": -1.28,
+   "df": 1,
+   "pv": -1.28
+  },
+  {
+   "year": 1,
+   "cf": 3.548926739726027,
+   "df": 0.8928571428571428,
+   "pv": 3.1686845890410953
+  },
+  {
+   "year": 2,
+   "cf": 5.736890109589041,
+   "df": 0.7971938775510203,
+   "pv": 4.573413671547385
+  },
+  {
+   "year": 3,
+   "cf": 6.466211232876712,
+   "df": 0.7117802478134109,
+   "pv": 4.602521433750847
+  }
+ ]
+}

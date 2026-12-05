@@ -5,3 +5,9 @@ __pycache__/
 n8n-data/
 BDTShivalik/
 data/demo_state.json
+
+report_build/node_modules/
+report_build/*.pdf
+report_build/page-*.png
+
+CREDENTIALS_PRIVATE.md

@@ -1,5 +1,6 @@
 # Shivalik Woodcraft prototype – detailed project report
 
+> Word version of the full group report: `reports/Shivalik_BDT_Report.docx` (with full-screen workflow screenshots and the complete cost-benefit calculations).
 > Technical documentation of what was built, how it works, what it is worth and how it was tested (as of 5 Dec 2026).
 > It is the evidence base for the group report. The graded report text must be written by the team (AI-usage cap 19%), so use this file as a source, not as copy. What AI did is logged in `docs/AI_USAGE_LOG.md`.
 

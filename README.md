@@ -38,6 +38,23 @@ Base case: **payback in about 4 months, 3-year NPV ₹11.1 lakh**; conservative 
 Full description, every feature, screenshots and tests: **[docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md)**.
 Power Apps builder: [docs/POWERAPPS_BUILD_GUIDE.md](docs/POWERAPPS_BUILD_GUIDE.md) · Lovable fallback: [docs/LOVABLE_PROMPT.md](docs/LOVABLE_PROMPT.md)
 
+## Live links and logins
+| What | Link | Username | Password |
+|---|---|---|---|
+| ERPNext (cloud ERP) | https://bdt-grp-project.m.frappe.cloud | ask Disha for your own user | your own (set on first login) |
+| n8n (25 automations) | https://shivalik-n8n.onrender.com | owner@shivalik-demo.in | shared privately ¹ |
+| Make.com (09:00 digest, scenario 8977153) | https://www.make.com | Disha's account | Disha's account |
+| Telegram bot | https://t.me/bdtgrp_bot | – | none: press Start, send `/start`, give Disha your ID |
+| Power Apps / Power Automate | https://make.powerapps.com · https://make.powerautomate.com | your NMIMS Microsoft account | your own |
+| GitHub repository | https://github.com/Dhruvin2801/BDT | – | – |
+| Claude: Power Apps app design (mockup) | https://claude.ai/artifact/HWHdTrN6U9H4H1y1ske2R1 | – | open link |
+| Claude: research report, round 1 (doc) | https://claude.ai/artifact/HRMDcpuy5V3sosgcs6YFsA | – | open link (owner must share) |
+| Group report (Word) | `reports/Shivalik_BDT_Report.docx` | – | – |
+
+**Live pages** (opened from the bot with signed links, no login): owner dashboard (`/dashboard`), cash forecast (`/cash`), piece-rate wages (`/wages`), scorecard (`/score`), profit per order (`/cost`), buyer statement (`/dues`), timber lot labels and passports (`/labels`), supplier form (`/link`), EUDR pack (`/eudr`).
+
+¹ Passwords and API keys are deliberately **not** in this public repository: with the n8n password anyone could read the ERPNext keys and the Telegram bot token. They are in `CREDENTIALS_PRIVATE.md` on Disha's laptop (git-ignored) and are shared in a private chat. The first n8n page load can take about a minute (free hosting wakes up).
+
 ## Tools and why
 | Tool | Role | Why this one |
 |---|---|---|
@@ -54,6 +71,8 @@ Power Apps builder: [docs/POWERAPPS_BUILD_GUIDE.md](docs/POWERAPPS_BUILD_GUIDE.m
 | Path | What it contains |
 |---|---|
 | `README.md` | This page |
+| `reports/Shivalik_BDT_Report.docx` | **Group report in Word** (59 pages: analysis, solution, cost-benefit with full calculations, roadmap, strategy, outcomes, references; Appendix A = full-screen screenshots of all 25 n8n workflows; dashed boxes mark ERPNext / Power Automate / Make / Telegram screenshots to paste in) |
+| `report_build/` | Scripts that generate the Word report and its charts (`make_data.py`, `build_report.js`, `word_finalize.ps1`) |
 | `docs/PROJECT_REPORT.md` | **Detailed project report**: problem, design, every feature, workflows, cost-benefit, scorecard, roadmap, tests, limits |
 | `docs/COST_BENEFIT.md` | Cost-benefit analysis: inputs with sources, formulas, 3 scenarios, NPV, payback, sensitivity |
 | `docs/TEAM_HANDOVER.md` | Links and logins (no passwords), who uses what |
@@ -66,7 +85,7 @@ Power Apps builder: [docs/POWERAPPS_BUILD_GUIDE.md](docs/POWERAPPS_BUILD_GUIDE.m
 | `docs/TEST_LOG.md` | Test results (23/23 end-to-end, 6/6 order intake, live page tests) |
 | `docs/AI_USAGE_LOG.md` | What generative AI did in this project, for the AI-usage declaration |
 | `docs/diagrams/*.drawio` | Editable diagrams (open at app.diagrams.net) |
-| `docs/images/` | Diagram PNGs, n8n workflow screenshots, live page screenshots, app mockup; folders for ERPNext / Make / Telegram / Power Apps screenshots |
+| `docs/images/` | Diagram PNGs, charts, full-screen n8n screenshots (`n8n_full/`), n8n workflow screenshots, live page screenshots, app mockup; folders for ERPNext / Make / Telegram / Power Apps screenshots |
 | `reports/` | Research: problems of local manufacturers (India) and global round 2 |
 | `research_notes/` | Source notes behind the research reports |
 | `scripts/` | `erp.py` (API helper), `load_masters.py`, `verify_masters.py`, `setup_custom.py`, `test_spine.py`, `reset_demo.py`, `demo_money.py`, `cost_benefit.py`, `make_diagrams.py`, `shots_pages.py`, `shots_n8n_local.py` |
@@ -85,6 +104,7 @@ Power Apps builder: [docs/POWERAPPS_BUILD_GUIDE.md](docs/POWERAPPS_BUILD_GUIDE.m
 3. `python test_spine.py` runs the full demo order end to end (expects 23/23 PASS); `python demo_money.py` adds demo receivables and lot origin data.
 4. `python n8n/build_workflows.py && python n8n/deploy_render.py --telegram` deploys the workflows.
 5. `python scripts/cost_benefit.py` regenerates the cost-benefit workbook and summary.
+6. `python report_build/make_data.py && node report_build/build_report.js` regenerates the Word report (then open it in Word and update the table of contents, or run `report_build/word_finalize.ps1`).
 
 ## Status (5 Dec 2026)
 Live and tested: order intake (N1), supplier confirmation (N2), dashboards, lot passport, receivables, costing, cash forecast, piece-rate wages, scorecard, Power Apps endpoints. Built, awaiting a full live rehearsal: artisan progress via Telegram (N3), dispatch notice (N4), EUDR pack. GST e-invoice is a placeholder (demo company has no GSTIN).
