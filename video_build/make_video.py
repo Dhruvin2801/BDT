@@ -25,7 +25,7 @@ TG_ORDER = [
     ("bot", "🧾 New order SAL-ORD-2026-00004 from C01\n• TR-02 × 50\n• HK-01 × 30\n\n⚠️ Short: WD-01 4, HW-01 10, PK-02 5\n  WD-01: S01: 5 = ₹4,750, arrives in 6 days | S02: 4 = ₹4,400, arrives in 2 days\n\n📅 Suggested delivery: Sat, 12 Dec (bottleneck: Assembly)\nNothing is promised to the distributor until you confirm.", BTN(["✅ Confirm Sat, 12 Dec"], ["✏️ Change date"])),
     ("tap", "✅ Confirm Sat, 12 Dec"),
     ("bot", "✅ SAL-ORD-2026-00004 confirmed for Sat, 12 Dec.\nThe distributor's status link now shows this date.", None),
-    ("bot", "🚨 S01 confirmed PUR-ORD-2026-00017 LATE\ndate Thu, 10 Dec is after need Tue, 8 Dec\n\nBackup options:\n• S02: WD-01 4 = ₹4,400, arrives Tue, 8 Dec ✅ meets need\n\nYou decide (R5):", BTN(["🔁 Switch to S02"], ["⏳ Keep S01"])),
+    ("bot", "🚨 S01 confirmed PUR-ORD-2026-00017 LATE\ndate Wed, 9 Dec is after need Tue, 8 Dec\n\nBackup options:\n• S02: WD-01 4 = ₹4,400, arrives Tue, 8 Dec ✅ meets need\n\nYou decide (R5):", BTN(["🔁 Switch to S02"], ["⏳ Keep S01"])),
     ("tap", "🔁 Switch to S02"),
     ("bot", "✅ Switched: new purchase order PUR-ORD-2026-00018 to S02 (draft). The reason is saved on the order.", None),
 ]
@@ -64,7 +64,7 @@ S = [
     ("s09", "Money · receivables and 13-week cash", "Money was the owner's biggest blind spot. Overdue invoices get reminders at day fifteen and day forty-five, and the buyer statement shows the interest owed under the MSMED Act. The thirteen-week cash forecast shows that, on booked business alone, cash runs short in week eight.", "page2", (f"/webhook/statement?c=C01&t={vt('stmt:C01')}", f"/webhook/cash-forecast?t={vt('cash')}")),
     ("s10", "R3 · Timber lot passport and QR labels", "Every timber lot carries a passport: species, origin, transit pass, harvest plot and moisture readings. It prints as QR labels, and supports the European deforestation regulation for export buyers.", "page2", (f"/webhook/lot?b=WD01-S02-261204&t={vt('lot:WD01-S02-261204')}", f"/webhook/lot-qr?t={vt('qr')}")),
     ("s11", "N6 · AI assistant (Gemini) — replay", "New this week is an AI assistant. Anyone can ask in Hindi or English, or send a voice note. Gemini picks the right live data and answers in seconds, seeing only what that person's role allows. It can only read. The owner and the supervisor still decide.", "tg", "ai"),
-    ("s12", "n8n · 25 workflows behind the scenes", "Behind all of this are twenty-five n8n workflows, mostly JavaScript calling the ERPNext API, with every line version-controlled on GitHub.", "image", "n8n_full/shivalik_all_flows_combined.png"),
+    ("s12", "n8n · 25 workflows behind the scenes", "Behind all of this are twenty-five n8n workflows, mostly JavaScript calling the ERPNext API, with every line version-controlled on GitHub.", "image", "n8n_full/_workflow_list.png"),
     ("s13", "Results · scorecard and cost-benefit", "We track eleven KPIs before and after. In the base case the system costs about one point three lakh rupees to set up, pays back in about four months, and gives a three-year net present value of about eleven lakh rupees.", "page2", (f"/webhook/scorecard?t={vt('score')}", "@charts/cumulative.png")),
     ("s14", "Thank you", "Shivalik shows that a small workshop can go digital with open-source ERP, low-code automation and the phones people already carry. Thank you.", "slide", "end"),
 ]
@@ -78,13 +78,15 @@ def tts(sid, text):
     f = OUT / f"{sid}.wav"
     if f.exists():
         return f
-    for attempt in range(6):
-        r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{TTS_MODEL}:generateContent", headers={"x-goog-api-key": E["GEMINI_API_KEY"]},
+    # free plan: 10 clips a day per TTS model -> fall through to the next model (same voice) on 429
+    for attempt, model in enumerate([TTS_MODEL, TTS_MODEL, "gemini-3.1-flash-tts-preview", "gemini-3.1-flash-tts-preview", "gemini-3.8-flash-lite-tts", "gemini-3.8-flash-lite-tts"]):
+        r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", headers={"x-goog-api-key": E["GEMINI_API_KEY"]},
                           json={"contents": [{"parts": [{"text": text}]}], "generationConfig": {"responseModalities": ["AUDIO"],
                                 "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": VOICE}}}}}, timeout=180)
         if r.ok:
             break
-        print("  tts", sid, r.status_code, "- retry in 25 s"); time.sleep(25)
+        print("  tts", sid, model, r.status_code, "- trying again / next model")
+        if r.status_code != 429 or attempt % 2 == 0: time.sleep(20)
     r.raise_for_status()
     data = base64.b64decode(r.json()["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
     if data[:4] != b"RIFF":  # raw 24 kHz 16-bit mono PCM -> wrap
@@ -180,7 +182,7 @@ async def wheel(pg, ms, wait=0, frac=0.85):
     await pg.mouse.move(760, 430)
     if wait: await pg.wait_for_timeout(wait)
     dist = await pg.evaluate("Math.max(document.scrollingElement.scrollHeight, document.body.scrollHeight) - innerHeight")
-    dist = (dist if dist > 20 else 1000) * frac  # ERPNext reports no document scroll height: wheel a fixed distance
+    dist = (dist if dist > 20 else 380) * frac  # ERPNext reports no document scroll height: small fixed scroll keeps key fields visible
     t0, done = time.time(), 0
     while True:
         k = min(1, (time.time() - t0) * 1000 / ms); e = 2 * k * k if k < .5 else 1 - (-2 * k + 2) ** 2 / 2
@@ -259,10 +261,13 @@ async def scene(ctx, sc):
             await pg.wait_for_timeout(1800)
             await pg.locator(".form-tabs .nav-link", has_text=target[1]).first.click()
             await pg.wait_for_timeout(1500)
-            await wheel(pg, ms - 6000, 0, 1)
+            await pg.mouse.move(700, 450); await pg.mouse.wheel(0, 260)  # bring the Time Logs table into view, then hold
     elif kind == "page2":  # page A then page B, recorded separately; split at the sentence nearest the middle
         a, b = target
-        url = lambda x: (f"{IMG}/{x[1:]}" if x.startswith("@") else (ERP + x if x.startswith("/app") else B + x))
+        def url(x):
+            if x.startswith("@"):  # image on a white page, not Chrome's dark image viewer
+                f = OUT / f"{sid}_img.html"; f.write_text(image_html(f"{IMG}/{x[1:]}").replace("var(--d)", f"{dur}s"), encoding="utf-8"); return f.as_uri()
+            return ERP + x if x.startswith("/app") else B + x
         zoom = lambda x: None if x.startswith(("/app", "@")) else "1.35"
         sents = re.findall(r"[^.!?]+[.!?]+", text) or [text]
         cum = [sum(len(x) for x in sents[:k + 1]) for k in range(len(sents))]
