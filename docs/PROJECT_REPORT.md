@@ -200,6 +200,10 @@ Loaded by `scripts/load_masters.py` (idempotent), checked by `scripts/verify_mas
 | Artisan | `/jobs` or `/kaam`, photo after a report, `/problem <job> <text>` |
 | Accountant | `/dues`, `/cash`, `/wages` |
 | Anyone | `/start` shows your Telegram ID for registration |
+| Anyone registered | **AI assistant (N6):** type any question, `/ask <question>`, or send a voice note (Hindi / Hinglish / English) |
+
+### AI assistant (N6, added 6 Dec)
+Google Gemini (`gemini-3.6-flash`; back-ups `gemini-3.5-flash`, `gemini-3.7-flash` when the free per-minute limit is hit) runs an agent loop of up to 6 steps: it chooses read-only tools, n8n runs them against ERPNext, and Gemini answers in the language of the person's latest message. Tools by role: owner – orders, shop floor, stock, purchase orders, receivables, cash forecast (with "customer pays N days late"), profit per order, wages, scorecard; supervisor – orders, shop floor, stock, purchase orders, wages; accountant – orders, purchase orders, receivables, cash, wages; artisan – own jobs only, plus `propose_progress_report`, which shows a button that sends the count to the supervisor (R4 unchanged). Code: `n8n/code/tg_handler_z_ai.js`. Test results: `TEST_LOG.md` (6 Dec).
 
 ## 11. Power Apps layer
 - Design: `docs/powerapps_mockup.html` (8 screens). Builder guide: `docs/POWERAPPS_BUILD_GUIDE.md` (flows action by action, formulas per screen, tests, troubleshooting). Fallback: `docs/LOVABLE_PROMPT.md`.
@@ -292,6 +296,7 @@ Demo values are from one order, so they prove the measurement works, not the imp
 - Every inbound endpoint is protected: API key header (N1, PA1–3, N5), secret token (Telegram), HMAC-signed links (supplier form, all web pages).
 - Identity from Telegram user ID / Microsoft sign-in mapped to an Employee, never a typed name.
 - Machine outputs never auto-post money or stock: reports wait for the supervisor, reminders for the owner, supplier switches create drafts.
+- AI assistant (N6) is read-only and role-filtered; it can only propose an artisan count, which the supervisor must still approve. Questions and voice notes go to Google Gemini: on the free plan Google may use them to improve its products, which conflicts with the DPDP Act 2023 for employee data – production needs a paid key and written notice to employees.
 - All people and companies are fictional.
 
 ## 19. Known limits
@@ -309,19 +314,7 @@ Demo values are from one order, so they prove the measurement works, not the imp
 3. Group report (team), PPT, AI-usage and plagiarism reports, demo video.
 4. 14–15 Dec: reset the demo, rehearse, record a backup video; set `DEMO_ROLE_SWITCH=off`.
 
-## 21. Screenshots still to add
-ERPNext and Make.com do not allow automated logins, so these need a manual screenshot (save with exactly these names):
+## 21. Screenshots
+ERPNext screenshots are now taken automatically after login by `scripts/shots_erpnext.py` (1440 × 900 at 2×) into `images/erpnext/` and are already in the Word report (sales order, BOM, batch passport, job card time logs, purchase order, workstation costs, employee, sales invoice, Stock Projected Qty, lists).
 
-| File | What to capture |
-|---|---|
-| `images/erpnext/sales_order.png` | SAL-ORD-2026-00004 with promise status / suggested date |
-| `images/erpnext/purchase_order.png` | PUR-ORD-2026-00018 with supplier confirmation fields |
-| `images/erpnext/batch_passport.png` | Batch WD01-S02-261204 lot passport section |
-| `images/erpnext/job_card.png` | PO-JOB00010 with Telegram progress section and time logs |
-| `images/erpnext/bom.png` | BOM for TR-02 with operations |
-| `images/erpnext/workstation.png` | Workstation Assembly with operating costs |
-| `images/erpnext/employee.png` | HR-EMP-00005 with Telegram ID, role, workstation |
-| `images/erpnext/sales_invoice.png` | SINV-26-00004 with reminder stage |
-| `images/make/scenario.png` | Make.com scenario 8977153 and run history |
-| `images/telegram/*.png` | Phone: owner confirm, supplier alert, artisan report, approval, reminder, `/cash` |
-| `images/powerapps/*.png` | App screens and flow run history (Power Apps teammate) |
+Still manual (need the team's own logins or phones): Make.com scenario + history, Power Automate PA1/PA2, Power Apps on a phone, Telegram phone screenshots, and the demo video link/QR in the report.

@@ -26,6 +26,17 @@
 | 2026-12-05 | Profit per order after workstation rates (₹35–55/h) | Pass | est ₹25,002 (materials + planned labour) vs actual ₹23,655 so far, within ±10% |
 | 2026-12-05 | Cost-benefit workbook formulas vs Python model | Match | NPV −1.70 / 11.06 / 23.51 ₹ lakh in both |
 
+## 6 Dec: AI assistant (N6)
+Local harness ran the real router code against live ERPNext + Gemini (Telegram calls printed, not sent):
+| Who | Question | Tools the AI chose | Answer (checked against ERPNext) |
+|---|---|---|---|
+| Owner | Which orders are late and what is stuck on the shop floor? | get_open_orders, get_shop_floor | No late order; SO-4 due 12 Dec; both work orders at Stain & Finish ✔ |
+| Owner | C01 kitna paisa dena hai? aur interest? | get_receivables | ₹10,040 (₹6,800 + ₹3,240), MSMED interest ₹9, in Hinglish ✔ |
+| Owner | What if C01 pays 30 days late, when does cash run out? | get_cash_forecast | Week 7 (−₹7,885), low −₹1,71,870 in week 12 ✔ |
+| Supervisor (/as) | Mohan Lal ki is hafte ki kamai? | get_wages | ₹787.50 for 50 approved pieces ✔ |
+| Artisan (/as) | aaj 50 tray ka assembly pura ho gaya | get_my_jobs | Correctly said no open assembly job (PO-JOB00010 already 50/50 approved) ✔ |
+Findings: the free Gemini key hits a per-minute limit after a few questions (429) → bot now tries gemini-3.6-flash → 3.5-flash → 3.7-flash; 3.7/3.8 take 30–40 s per step, so they are back-ups only. Answers were in Hinglish for an English question after a Hinglish one → prompt now says "language of the LATEST message" (fix not yet re-tested with a mixed-language chat). Live check: question sent to the Render webhook returned 200. Voice notes not yet tested live — send one on Telegram.
+
 ## Data fixes on 5 Dec
 - Workstation hour rates were ₹0 (ERPNext v16 sums operating components): set Labour + Power and tools per workstation (`setup_custom.py workstation_rates`).
 - PUR-ORD-2026-00017 (S01, late) closed after the switch to S02 (PUR-ORD-2026-00018), with a comment; it no longer counts as cash out.

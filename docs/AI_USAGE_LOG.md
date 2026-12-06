@@ -17,6 +17,7 @@ AI did **not** write the graded report prose. It built the prototype, the eviden
 | 5 Dec | Cash forecast, piece-rate wages, scorecard; workstation cost rates | `n8n/code/`, `scripts/setup_custom.py` |
 | 5 Dec | Cost-benefit model (inputs from the team's case brief; formulas, scenarios, sensitivity) | `scripts/cost_benefit.py`, `data/cost_benefit.xlsx`, `docs/COST_BENEFIT.md` |
 | 5 Dec | Diagrams (draw.io), screenshots, app mockup, README, project report, build guides | `docs/` |
+| 6 Dec | AI assistant N6 (code; it uses Google Gemini at run time), ERPNext screenshots, demo video (screen recording + AI voice-over from Google Gemini TTS + captions) | `n8n/code/tg_handler_z_ai.js`, `docs/images/erpnext/`, `video_build/`, `reports/Shivalik_Demo_Video.mp4` |
 
 ## What the team did / must do
 - Chose the topic, the case and the design rules R1–R6 (roadmap document, research brief, inventory workbook).

@@ -12,6 +12,7 @@ Status as of 5 Dec 2026. "Live" = deployed on Render n8n and ERPNext and tested;
 | Floor entries could corrupt stock; counts disputed | R4 | N3 Telegram / PA2 app cumulative counts; supervisor Approve posts time log with artisan | N3 approvals on PO-JOB00010 (25/50) | Report → approval time | Live (full Telegram run pending rehearsal) |
 | Piece-rate pay disputes; artisans leave | R4 | P3b piece-rate wage sheet from approved counts | wages page: Mohan Lal 25 × ₹15.75 = ₹394 | Disputes per month | Live |
 | Low-value items run out unnoticed | R6 | Manual two-bin, deliberately not in ERP | No auto-PO for two-bin items | — | By design |
+| Owner must open many screens to know where things stand | R5 | N6 AI assistant: questions in Hindi/English/voice, role-filtered read-only ERPNext tools | TEST_LOG 6 Dec (5 questions, all answers match ERPNext) | Owner hours/week on status calls | Live |
 | Accountant re-types invoices days later | — | DN → Sales Invoice same day | test_spine step 7 | Invoice-to-dispatch days | Live in spine |
 | Slow collections (#1 global pain) | R5 | P1a day-15/45 reminders, MSMED statement, `/dues`, dues in N5 digest | demo invoices 20 / 50 days | Debtor days | Live |
 | Cash runs out unseen | R5 | P3a 13-week cash forecast + customer-delay stress test; low point in N5 digest | cash page: runs out week 8 on booked business | Weeks of cover | Live |

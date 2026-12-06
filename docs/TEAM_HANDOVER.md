@@ -50,6 +50,11 @@ n8n is on Render's free plan, so the first page load can take about 1 minute.
 - Use the PA1/PA2 endpoints above (key from Disha). Employee login is by company email or employee ID.
 - Suggested screens: artisan "my jobs + report qty"; office "order status: confirmed / on hold / cancelled" (priority P3 in the round 2 report).
 
+## New on 6 Dec
+- **AI assistant:** on @bdtgrp_bot just type a question ("which orders are late?", "C01 kitna dena hai?") or send a voice note. Uses Google Gemini; free plan has a per-minute limit, so wait a minute if it says the limit is used up.
+- **ERPNext screenshots** (full screen): `docs/images/erpnext/` – already placed in the Word report.
+- **Demo video** (~4 min, narrated): `reports/Shivalik_Demo_Video.mp4`. The Telegram parts are replays of the bot's real messages; you can replace them with a phone screen recording. The narration is AI-generated – re-record it in your own voice if the AI cap needs it.
+
 ## For the report team
 - **Start with `docs/PROJECT_REPORT.md`** (everything, with screenshots) and `docs/COST_BENEFIT.md` (the cost-benefit section the guidelines require; the Excel is `data/cost_benefit.xlsx`).
 - Implementation roadmap table: PROJECT_REPORT section 16. KPIs / expected outcomes: section 15.

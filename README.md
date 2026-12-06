@@ -79,6 +79,7 @@ The prototype puts the workshop's orders, stock, production and money into **ERP
 | **Wages (P3b)** | **Piece-rate wage sheet from supervisor-approved counts** |
 | **Scorecard (P3c)** | **Before/after KPIs measured live from ERPNext** |
 | Owner (N5, dashboard) | 09:00 digest via Make.com; live dashboard; adoption watch (P2b) |
+| **AI assistant (N6)** | **Type a question in Hindi/English or send a voice note on Telegram; Gemini reads live ERPNext data through role-filtered, read-only tools and answers in seconds; artisans' spoken counts become an approve-able button (R4)** |
 
 ### Business case
 Base case: **payback in about 4 months, 3-year NPV ₹11.1 lakh**; conservative case does not pay back in 3 years if running costs are high. Full model with every assumption: [docs/COST_BENEFIT.md](docs/COST_BENEFIT.md), editable workbook `data/cost_benefit.xlsx`.
@@ -112,6 +113,7 @@ Power Apps builder: [docs/POWERAPPS_BUILD_GUIDE.md](docs/POWERAPPS_BUILD_GUIDE.m
 | **Telegram bot** @bdtgrp_bot | Phone interface for owner, supervisor, artisans | Free, no app to install, buttons for low-literacy users, Hindi + English |
 | **Power Apps + Power Automate** | Artisan and office phone app (Microsoft low-code) | Course requires the Power Platform; free Developer Plan |
 | **Make.com** | Daily 09:00 trigger for the owner digest | Shows a second integration platform; free tier is enough |
+| **Google Gemini** (gemini-3.6-flash; back-ups 3.5 / 3.7) | AI assistant in the bot (N6): function calling over ERPNext, Hindi voice notes | Agentic automation (course session 14); understands Hindi audio; free tier for the prototype (use a paid key in production: DPDP Act) |
 | **Python** | Data loading, tests, deploy, cost model, screenshots | Repeatable setup and evidence |
 | **draw.io** | Architecture and process diagrams | Free, editable sources in `docs/diagrams/` |
 
@@ -154,5 +156,7 @@ Power Apps builder: [docs/POWERAPPS_BUILD_GUIDE.md](docs/POWERAPPS_BUILD_GUIDE.m
 5. `python scripts/cost_benefit.py` regenerates the cost-benefit workbook and summary.
 6. `python report_build/make_data.py && node report_build/build_report.js` regenerates the Word report (then open it in Word and update the table of contents, or run `report_build/word_finalize.ps1`).
 
-## Status (5 Dec 2026)
+## Status (6 Dec 2026)
+6 Dec: AI assistant N6 live (`n8n/code/tg_handler_z_ai.js`; key set on Render with `scripts/render_env.py`); ERPNext full-screen screenshots taken by `scripts/shots_erpnext.py` and placed in the Word report; ~4-minute narrated demo video built by `video_build/make_video.py` → `reports/Shivalik_Demo_Video.mp4`.
+
 Live and tested: order intake (N1), supplier confirmation (N2), dashboards, lot passport, receivables, costing, cash forecast, piece-rate wages, scorecard, Power Apps endpoints. Built, awaiting a full live rehearsal: artisan progress via Telegram (N3), dispatch notice (N4), EUDR pack. GST e-invoice is a placeholder (demo company has no GSTIN).
