@@ -6,7 +6,7 @@ const aiOn = !!$env.GEMINI_API_KEY;
 const aiVoice = u.message && (u.message.voice || u.message.audio);
 const aiAsk = !cb && (text.startsWith('/ask') || (text && !text.startsWith('/')) || aiVoice);
 if (aiOn && aiAsk) {
-  const aiModel = $env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const aiModel = $env.GEMINI_MODEL || 'gemini-3.6-flash';
   const aiToday = iso(new Date());
   const aiQ = text.startsWith('/ask') ? text.replace(/^\/ask\S*\s*/, '') : text;
   if (!aiQ && !aiVoice) { await say('Ask me anything about orders, jobs, stock, suppliers or money.\nExample: /ask which orders are late?\nYou can also just type, or send a voice note 🎙️'); return [{ json: { route: 'ai-help' } }]; }
@@ -66,7 +66,7 @@ Rules:
 - You can only READ data. You cannot confirm orders, change dates, approve work or send messages. For those, tell the person which command to use:
 ${aiCmds}
 - The owner decides dates and suppliers (rule R5); the supervisor approves work before it is posted (R4). Do not decide for them; you may recommend with reasons.
-- Reply in the same language and script the person used (Hindi, Hinglish or English). For artisans use very simple short Hindi unless they wrote English.
+- Reply in the language and script of their LATEST message (English → English, Hinglish → Hinglish, Hindi → Devanagari Hindi), even if earlier messages used another language. For artisans use very simple short Hindi unless they wrote English.
 - Telegram plain text: no markdown, no asterisks, no tables. At most 10 short lines. Money as ₹ with Indian commas (₹1,25,000).${role === 'Artisan' ? `
 - If the artisan says they finished pieces, call get_my_jobs, pick the matching job, then call propose_progress_report with the CUMULATIVE total (already reported + new, unless they clearly said the total). If several jobs could match, ask which one. Tell them to tap the button.` : ''}
 - If the message is a voice note, start your reply with one line: 🎙️ "<short transcript of what they said>".`;
@@ -83,8 +83,16 @@ ${aiCmds}
   } else aiUserParts.push({ text: aiQ });
   const aiContents = [...aiH, { role: 'user', parts: aiUserParts }];
   await tg('sendChatAction', { chat_id: chat, action: 'typing' });
-  const aiCall = body => H.httpRequest({ method: 'POST', url: `https://generativelanguage.googleapis.com/v1beta/models/${aiModel}:generateContent`,
+  const aiPost = (m, body) => H.httpRequest({ method: 'POST', url: `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,
     headers: { 'x-goog-api-key': $env.GEMINI_API_KEY, 'Content-Type': 'application/json' }, body, json: true, timeout: 60000 });
+  // free plan has a per-minute limit per model: if one model is busy (429/5xx), try the next (each model has its own allowance)
+  const aiModels = [aiModel, ...($env.GEMINI_FALLBACK_MODELS || 'gemini-3.5-flash,gemini-3.7-flash').split(',').map(x => x.trim()).filter(x => x && x !== aiModel)];
+  let aiModelUsed = aiModel;
+  const aiCall = async body => {
+    for (let i = aiModels.indexOf(aiModelUsed); ; i++) {
+      try { return await aiPost(aiModelUsed, body); }
+      catch (e) { const st = String(e.httpCode || (e.response || {}).status || ''); if (!/429|500|503/.test(st) || i + 1 >= aiModels.length) throw e; aiModelUsed = aiModels[i + 1]; }
+    } };
   const aiUsed = [];
   let aiAnswer = '';
   try {
@@ -103,7 +111,7 @@ ${aiCmds}
         else { try { out = await t[3](c.functionCall.args || {}); } catch (e) { out = { error: erpMsg(e) }; } }
         aiUsed.push(c.functionCall.name);
         const s = JSON.stringify(out === undefined ? null : out);
-        resp.push({ functionResponse: { name: c.functionCall.name, response: { result: s.length > 9000 ? aiCut(out) : JSON.parse(s) } } });
+        resp.push({ functionResponse: { ...(c.functionCall.id ? { id: c.functionCall.id } : {}), name: c.functionCall.name, response: { result: s.length > 9000 ? aiCut(out) : JSON.parse(s) } } });
       }
       aiContents.push({ role: 'user', parts: resp });
     }
@@ -116,5 +124,5 @@ ${aiCmds}
   await say('🤖 ' + aiAnswer, aiProposals.length ? { reply_markup: { inline_keyboard: aiProposals.map(p => [{ text: `✅ ${p.label} – send / भेजें`, callback_data: `n3q|${p.jc}|${p.q}` }]) } } : {});
   const aiTurns = [...aiH, { role: 'user', parts: [{ text: aiVoice ? '(voice note) ' + ((aiAnswer.match(/🎙️\s*"([^"]+)"/) || [])[1] || '') : aiQ }] }, { role: 'model', parts: [{ text: aiAnswer }] }].slice(-6);
   store.aiHist[from.id] = { at: Date.now(), turns: aiTurns };
-  return [{ json: { route: 'ai', role, voice: !!aiVoice, tools: aiUsed, proposals: aiProposals.length } }];
+  return [{ json: { route: 'ai', model: aiModelUsed, role, voice: !!aiVoice, tools: aiUsed, proposals: aiProposals.length } }];
 }
