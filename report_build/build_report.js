@@ -117,7 +117,7 @@ add(new Paragraph({ spacing: { before: 1400, after: 0 }, children: [] }),
   coverBand(' ', 20, 'FFFFFF', C.wood, false, 600),
   new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: 'Group report', size: 28, bold: true, color: C.teak })] }),
   P('MBA (Business Analytics), Trimester V · NMIMS · Faculty: Prof. Sumant Devasthali', { align: AlignmentType.LEFT }),
-  P('Submission: December 2026 · Prototype live at the time of writing (5 December 2026)', { align: AlignmentType.LEFT, after: 300 }),
+  P('Submission: December 2026 · Prototype live and tested end to end (updated 7 December 2026)', { align: AlignmentType.LEFT, after: 300 }),
   ...table(['Division / Group', 'Member', 'Roll no.', 'Role in the project'], [
     ['Div __ / Group __', '', '', 'Project lead / ERP'], ['', '', '', 'Integration (n8n, Make)'], ['', '', '', 'Power Platform (Power Apps, Power Automate)'],
     ['', '', '', 'Research and current-state analysis'], ['', '', '', 'Cost-benefit and roadmap'], ['', '', '', 'Demo, presentation, documentation']], [2, 3, 1.5, 3.5]),
@@ -338,7 +338,7 @@ add(H2('4.6 Automation layer: n8n'),
   P('Anyone registered can type a question in Hindi, Hinglish or English, or send a voice note. Google Gemini (model gemini-3.6-flash, with gemini-3.5-flash and gemini-3.7-flash as back-ups when the free per-minute limit is reached) decides which live ERPNext data it needs, calls read-only tools for it (open orders, shop floor, stock, purchase orders, receivables with MSMED interest, 13-week cash forecast with a late-payment stress test, profit per order, piece-rate wages, scorecard) and answers in the person’s language, usually within 3–10 seconds (up to 2 minutes when it must fall back to the slower back-up model). Tools are filtered by role: an artisan sees only their own jobs; money is visible only to the owner and accountant.'),
   P('The assistant cannot change ERPNext. Its only action is to propose an artisan’s progress report as a button ("✅ Assembly · TR-02 → 50/50 – send"); the artisan taps it and the supervisor still approves before anything is posted, so rules R4 and R5 are unchanged. Tested on 6 Dec 2026: "What if C01 pays 30 days late?" → cash runs out in week 7 (−₹7,885); "Mohan Lal ki is hafte ki kamai?" → ₹787.50 for 50 approved pieces.'),
   P('Regulatory note: questions and voice notes are sent to Google. On the free Gemini plan Google may use them to improve its products, which conflicts with the Digital Personal Data Protection Act 2023 for employee voice data. For real use the key should be on a paid plan (Google does not use paid-plan data for training; cost is well under ₹1 per question at current Flash prices - check before go-live) and employees told in writing what is processed.'),
-  ...placeholder('Telegram – owner confirms a date; supervisor approves a count; payment reminder; /cash reply', 'Phone screenshots of @bdtgrp_bot (one per action, arrange side by side)'));
+  ...fig('docs/images/tg_pairs/p05_supervisor.png', 'Telegram (real): supervisor approves an artisan’s count; every bot feature is shown in Appendix G', 5.2, 5.4));
 
 // ---------- 5 Cost-benefit ----------
 const benRows = E.ben.map(b => [b.label, expr(b.formula), ...b.vals.map(f2)]);
@@ -446,13 +446,13 @@ add(H1('8. Demonstration'),
     ['2:40–3:20', 'Owner dashboard, cash forecast with stress test, profit per order', 'Web pages'],
     ['3:20–4:00', 'Payment reminder approved → buyer statement; lot passport and EUDR pack', 'Telegram, web pages']], [1, 3.6, 2]),
   tcap('Four-minute demo script'),
-  ...placeholder('Demo video – link or QR code', 'Insert the video link (YouTube unlisted / Drive) and a QR code to it', 1.4),
+  ...table(['Video', 'Link'], [['Short demo (3:50, voice-over) – reports/Shivalik_Demo_Video.mp4', 'YouTube / Drive link: __________'], ['Full walkthrough (10:54, captions) – reports/Shivalik_Full_Walkthrough.mp4', 'YouTube / Drive link: __________']], [3.6, 3]),
   H2('8.1 Test evidence'),
   ...table(['Test', 'Result'], [
     ['ERPNext master data vs the case workbook', '6/6 pass'], ['Full demo order end to end from a clean reset (9 steps)', '23/23 pass'],
     ['Order intake: wrong key, bad data, valid order, repeat, changed repeat, status', '6/6 as designed'], ['Owner confirmed a real order on Telegram', 'Pass (SAL-ORD-2026-00004)'],
     ['Late supplier → switch to backup', 'Pass (PUR-ORD-17 → 18)'], ['Owner digest via Make.com', 'Pass'],
-    ['Nine live web pages', '9/9 pass'], ['Power Apps endpoints PA1 and PA3; browser CORS', 'Pass'], ['Cost-benefit workbook vs script', 'Match (NPV −1.70 / 11.06 / 23.51)']], [4.6, 2]),
+    ['Nine live web pages', '9/9 pass'], ['Power Apps endpoints PA1 and PA3; browser CORS', 'Pass'], ['Cost-benefit workbook vs script', 'Match (NPV −1.70 / 11.06 / 23.51)'], ['7 Dec: production → dispatch → invoice → payment → trace', '8/8 pass'], ['7 Dec: every Telegram feature, demo app, live AI', 'Pass (Appendices G, H, K)']], [4.6, 2]),
   tcap('Tests performed'));
 
 // ---------- 9 Expected outcomes ----------
@@ -548,6 +548,123 @@ add(H1('Appendix A. n8n workflows (full-screen screenshots)'),
   P('Generative AI (Claude) was used for code generation, data analysis, literature search and summarisation, diagram generation and technical documentation; the details are logged in docs/AI_USAGE_LOG.md in the repository. The team reviewed all assumptions and is responsible for the analysis and conclusions.'));
 
 // =====================================================================================
+// ===== Appendices F–L (added 7 Dec 2026): full walkthrough, every Telegram feature, demo app, dispatch, analysis, operations =====
+const TP = n => `docs/images/tg_pairs/${n}.png`;
+add(H1('Appendix F. One order, start to finish (live walkthrough)'),
+  P(`This appendix follows the demo order SAL-ORD-2026-00004 (50 × TR-02 trays + 30 × HK-01 key holders, ₹42,100, distributor C01) through every step on the live system, from order to payment. On 7 December 2026 the order was completed end to end: 14 job cards, 49 good trays and 1 rejected at quality check, 30 key holders, delivery note DN-26-00003, invoice SINV-26-00005 raised the same day and paid (₹41,420). All screenshots are real.`),
+  H2('F.1 Order intake and the honest date (R1, R5)'),
+  P(`n8n receives the distributor's order (webhook with API key), validates it and refuses duplicates, creates a draft sales order, explodes the BOMs, checks stock and workstation load, and suggests the earliest safe date. The owner confirms on Telegram; only then does the distributor's status link show a date.`),
+  ...fig('docs/images/report_crops/shivN1orderIntake.png', 'n8n order-intake workflow: receive → validate → draft order + material check → ask owner → reply', 6.27, 2),
+  ...fig('docs/images/erpnext/erp_02_sales_order.png', 'ERPNext sales order with promise status, material check result, suggested date and owner decision', 6.27, 3.9),
+  ...fig('docs/images/erpnext/erp_02_sales_order_section.png', 'ERPNext sales order items: 50 TR-02 at ₹680 and 30 HK-01 at ₹270', 6.27, 3.9),
+  H2('F.2 Buying and supplier confirmation (R2)'),
+  P(`Shortages become purchase orders. Each supplier gets a signed, no-login link to confirm date and quantity. Timber trader S01 confirmed 9 December against a need date of 8 December, so n8n alerted the owner with backup supplier S02 (₹4,400, two days); the owner switched with one tap and the reason was stored on PUR-ORD-2026-00018.`),
+  ...fig('docs/images/report_crops/shivN2supplierSubmit.png', 'n8n supplier-confirmation workflow: record → late or short? → owner alert with backup', 4.8, 1.5),
+  ...fig('docs/images/pages/supplier_form.png', 'Supplier confirmation form (signed link, no login)', 3.2, 5.5),
+  ...fig('docs/images/erpnext/erp_08_purchase_order_section.png', 'Purchase order to S02 with confirmation status, confirmed date and the owner’s reason', 6.27, 3.9),
+  ...fig('docs/images/erpnext/erp_09_purchase_order_list.png', 'Purchase order list (cancelled rows are earlier demo runs)', 6.27, 3.9),
+  H2('F.3 Receipt, moisture check and lot passport (R3)'),
+  ...fig('docs/images/erpnext/erp_17_purchase_receipt_section.png', 'Purchase receipt PR-26-00013: 4 boards from S02 accepted into batch WD01-S02-261204', 6.27, 3.9),
+  ...fig('docs/images/erpnext/erp_16_quality_inspection_section.png', 'Quality inspection on receipt: moisture 10.5% (8–12% accepted)', 6.27, 3.9),
+  ...fig('docs/images/erpnext/erp_05_batch_passport_section.png', 'Timber batch with lot passport: species, origin, transit pass, plot GPS, moisture at receipt / seasoned / dispatch', 6.27, 3.9),
+  ...fig('docs/images/pages/lot_passport.png', 'Public lot passport page opened from the QR label', 3.2, 5.5),
+  H2('F.4 Production and shop floor (R4)'),
+  P(`ERPNext creates one work order per product and one job card per operation (cut, sand, assemble, stain and finish, dry, inspect, pack). Material issue moves the timber batches into work in progress, so each finished tray can be traced to its lots. Artisans report cumulative counts on Telegram or the app; the supervisor approves; the time log is posted against the artisan.`),
+  ...fig('docs/images/erpnext/erp_15_work_order.png', 'Work order MFG-WO-2026-00009 for 50 trays, linked to the sales order', 6.27, 3.9),
+  ...fig('docs/images/erpnext/erp_18_material_issue.png', 'Material transfer for manufacture: boards (with batch numbers), hardware and finishes moved to work in progress', 6.27, 3.9),
+  ...fig(TP('p04_artisan'), 'Telegram (real): artisan opens jobs at their workstation, taps the cumulative total, report sent', 5.2, 5.4),
+  ...fig(TP('p05_supervisor'), 'Telegram (real): supervisor gets Approve / Reject; approval posts 25/50 and the artisan is told “मंज़ूर हो गया”', 5.2, 5.4),
+  ...fig('docs/images/erpnext/erp_06_job_card_section.png', 'Job card time logs posted only after approval, each linked to the artisan', 6.27, 3.9),
+  ...fig('docs/images/erpnext/erp_07_job_card_list.png', 'Job card list: every operation of both work orders', 6.27, 3.9),
+  H2('F.5 Completion, dispatch, EUDR pack, invoice and payment'),
+  P(`When all job cards are complete the work orders produce finished goods after a quality check (1 tray rejected for a finish crack and moved to the Rejected warehouse). The delivery note dispatches 49 trays and 30 key holders. n8n sends the owner a dispatch notice listing the timber lots, and the EUDR due-diligence pack is ready for EU-bound orders. The invoice is raised from the delivery note the same day and the payment is recorded.`),
+  ...fig('docs/images/erpnext/erp_25_work_orders_done.png', 'Work orders completed', 6.27, 3.9),
+  ...fig('docs/images/erpnext/erp_22_delivery_note.png', 'Delivery note DN-26-00003: 49 TR-02 + 30 HK-01 to C01 (completed)', 6.27, 3.9),
+  ...fig('docs/images/pages/dispatch_notice.png', 'Dispatch notice (signed link): goods, vehicle, invoice and the timber lots inside', 3.2, 6),
+  ...fig('docs/images/pages/eudr_pack.png', 'EUDR due-diligence pack: complete – ready for the importer; species, country, plot GPS, harvest, transit pass, moisture per lot; CSV and GeoJSON downloads', 6.27, 7),
+  ...fig('docs/images/erpnext/erp_23_sales_invoice_paid.png', 'Sales invoice SINV-26-00005 raised the same day as dispatch – Paid', 6.27, 3.9),
+  ...fig('docs/images/erpnext/erp_24_payment_entry.png', 'Payment entry ACC-PAY-2026-00003: ₹41,420 received (NEFT)', 6.27, 3.9),
+  ...fig('docs/images/pages/dashboard_done.png', 'Owner dashboard after dispatch: order 100% made, 99% delivered (1 tray still open)', 6.27, 7),
+  ...table(['Trace (R3)', 'Result'], [['TR-02 on DN-26-00003 ← MFG-WO-2026-00009 ← MAT-STE-00017', 'lot WD01-S01-261110 (6 boards, S01 opening lot, moisture 16%, transit UP-TP-261110)'],
+    ['TR-02 on DN-26-00003 ← MFG-WO-2026-00009 ← MAT-STE-00017', 'lot WD01-S02-261204 (4 boards, S02 via PR-26-00013, moisture 14%, transit UP-TP-261204)']], [3, 3.6], { size: 16 }),
+  tcap('Dispatch traced back to timber lots (test_spine step 9)'));
+
+add(H1('Appendix G. Telegram bot – every feature (real screenshots)'),
+  P(`All screenshots were taken from the live bot @bdtgrp_bot through Telegram Web on 7 December 2026. One phone plays every role in the demo with /as owner, /as supervisor and /as artisan; in real use each person has their own phone and the role comes from their Telegram ID stored on their ERPNext employee record.`),
+  ...table(['Role', 'Command / trigger', 'What happens', 'Rule'], [
+    ['Anyone', '/start', 'Shows the Telegram ID to register', '–'], ['Owner', '/dashboard', 'Signed link to the live dashboard', 'R5'], ['Owner', '/orders, Confirm / Change, /date', 'Orders waiting for a date; earlier dates refused', 'R1, R5'],
+    ['Owner', '/link', 'Resend a supplier confirmation link', 'R2'], ['Owner', 'Late-supplier alert: Switch / Keep', 'Draft PO to the backup supplier with the reason', 'R2, R5'], ['Owner, supervisor', '/labels', 'QR labels for timber lots', 'R3'],
+    ['Owner, supervisor', '/jobs', 'Shop-floor overview, every step of every order', 'R4'], ['Supervisor', '/pending, Approve / Reject', 'Post or reject artisan counts', 'R4'],
+    ['Artisan', '/jobs or /kaam, count buttons, photo', 'Report cumulative progress with optional photo proof', 'R4'], ['Artisan', '/problem', 'Instant alert to supervisor and owner', 'R4'],
+    ['Owner, accountant', '/dues, reminder buttons, statement', 'Day-15/45 reminders, MSMED interest statement', 'R5'], ['Owner', '/cost', 'Profit per order: estimate vs actual', 'R5'],
+    ['Owner, accountant', '/cash', '13-week cash forecast with stress test', 'R5'], ['Owner, supervisor, accountant', '/wages', 'Piece-rate wages from approved work', 'R4'],
+    ['Owner', '/eudr', 'EU deforestation data pack per dispatch', 'R3'], ['Owner', '/usage', 'Who is using the system (adoption)', '–'], ['Owner', '/score', 'Before / after scorecard', '–'],
+    ['Owner', '/hold, /resume, /cancelorder', 'Pause, resume or cancel an order with a reason', 'R5'], ['Owner', '09:00 digest (Make.com)', 'Orders, purchases, approvals, money, cash low point', 'R5'],
+    ['Everyone', 'Any question, /ask, voice note', 'AI assistant reads live ERPNext data (read-only, role-filtered)', 'R4, R5']], [1.3, 1.9, 2.8, 0.6], { size: 16 }),
+  tcap('Every bot feature by role'),
+  ...fig(TP('p01_menu_dashboard'), 'Owner menu and /dashboard', 5.2, 5.4), ...fig(TP('p02_orders_link'), '/orders and /link (supplier confirmation link)', 5.2, 5.4),
+  ...fig(TP('p03_labels_jobs'), '/labels (QR labels) and /jobs (shop floor overview)', 5.2, 5.4), ...fig(TP('p06_pending_problem'), '/pending (Ajay’s 15/30 from the app) and an artisan /problem alert', 5.2, 5.4),
+  ...fig(TP('p07_cost_wages'), '/cost (profit per order) and /wages (piece-rate)', 5.2, 5.4), ...fig(TP('p08_dues_cash'), '/dues (money to collect) and /cash (13-week forecast)', 5.2, 5.4),
+  ...fig(TP('p09_digest_score'), '09:00 morning digest and /score', 5.2, 5.4), ...fig(TP('p10_eudr_usage'), '/eudr and /usage (adoption)', 5.2, 5.4),
+  ...fig(TP('p11_hold_resume'), '/hold and /resume with a reason', 5.2, 5.4), ...fig(TP('p12_ai'), 'AI assistant: English and Hindi questions answered from live ERPNext data', 5.2, 5.4),
+  ...fig('docs/images/report_crops/shivTelegramRouter.png', 'n8n Telegram router: one webhook, identity from Telegram ID, role menus, all handlers', 3.6, 1.2));
+
+add(H1('Appendix H. Shivalik Karigar App (demo app)'),
+  P(`Until the Power Apps app is finished, a demo web app (docs/demo_app/index.html) shows the same channel. It calls exactly the same n8n endpoints the Power Automate flows use, so its behaviour is identical. Differences: the demo picks a user from a list (Power Apps uses the trusted Microsoft sign-in mapped to an employee in a SharePoint list), and the API key is entered on the device instead of being held in Power Automate.`),
+  ...table(['Endpoint (POST, x-api-key)', 'Used by', 'Returns / does'], [
+    ['/webhook/mobile-jobs {employee}', 'PA1 / My jobs', 'Open jobs at the artisan’s workstation that are ready (earlier steps done)'],
+    ['/webhook/mobile-progress {employee, job_card, qty, problem}', 'PA2 / Report progress', 'Cumulative count → Awaiting review → Telegram Approve/Reject to supervisor; 400/403/404/409 refusals'],
+    ['/webhook/mobile-office {employee}', 'PA3 / Office view', 'Orders with state, dues with MSMED interest, approvals waiting']], [2.6, 1.4, 2.6], { size: 16 }),
+  tcap('App endpoints'),
+  ...fig('docs/images/demo_app_screens.png', 'Demo app with live data: home, my jobs, report progress (cumulative), office money view', 6.27, 3.4),
+  ...fig('docs/images/report_crops/shivPA2mobileProgress.png', 'n8n bridge for the app: progress → ERPNext + Telegram', 4.8, 1.5),
+  P('Test on 7 Dec 2026: Ajay Gupta (HR-EMP-00008, Finishing) reported 15/30 on PO-JOB00004 from the app; the supervisor received it on Telegram (/pending) and the office view listed it under approvals.'),
+  ...placeholder('Power Apps (team build): published app on a phone', 'Insert when the Power Apps app is finished', 2.6));
+
+add(H1('Appendix I. More ERPNext screens'),
+  ...fig('docs/images/erpnext/erp_01_workspace.png', 'Manufacturing workspace', 6.27, 3.9), ...fig('docs/images/erpnext/erp_19_item_tr02.png', 'Item TR-02', 6.27, 3.9),
+  ...fig('docs/images/erpnext/erp_04_bom_tr02_section.png', 'BOM TR-02 operations on workstations', 6.27, 3.9), ...fig('docs/images/erpnext/erp_21_supplier_list.png', 'Suppliers S01–S06', 6.27, 3.9),
+  ...fig('docs/images/erpnext/erp_14_work_order_list.png', 'Work order list', 6.27, 3.9), ...fig('docs/images/erpnext/erp_11_employee_section.png', 'Employee with Telegram ID, bot role and workstation', 6.27, 3.9),
+  ...fig('docs/images/erpnext/erp_13_stock_projected.png', 'Stock Projected Qty', 6.27, 3.9));
+
+add(H1('Appendix J. Institutional voids, stakeholders and regulation'),
+  ...table(['Institutional void', 'Effect on Shivalik', 'How the solution fills it'], [
+    ['No enforceable supplier commitments', 'Late timber found too late', 'Signed confirmation link; reliability per supplier (R2)'], ['Weak payment enforcement, buyer power', '60 debtor days', 'Day-15/45 reminders; MSMED interest statements'],
+    ['No affordable origin certification', 'Cannot prove legal timber', 'Lot passport, QR labels, EUDR pack (R3)'], ['Middlemen hold market information', 'Weak bargaining, stale quotes', 'Status link; cost-rise alert; profit per order'],
+    ['No formal labour records; low digital literacy', 'Pay disputes, attrition', 'Approved counts → piece-rate sheet; Hindi buttons, voice'], ['No IT staff for micro firms', 'Systems fade', 'Cloud tools, champion, adoption watch']], [2.2, 1.8, 2.8], { size: 16 }),
+  tcap('Institutional voids'),
+  ...table(['Stakeholder', 'Hurdle', 'How it is overcome'], [
+    ['Owner', 'No time; distrusts systems that decide', 'One tap; system suggests (R5); digest, dashboard, AI'], ['Supervisor', 'Extra work', 'Approve/Reject buttons; champion with alerts'],
+    ['Artisans', 'Literacy, surveillance fear, pay disputes', 'Hindi buttons, voice; no time tracking; transparent pay'], ['Accountant', 'Retyping, chasing payments', 'Same-day invoice; reminders and statements ready'],
+    ['Suppliers', 'Will not log in', 'One signed link'], ['Distributor', 'Unreliable dates', 'Dates only after a check; status link'], ['EU buyer', 'Legal-origin proof', 'EUDR pack'],
+    ['Technical', 'Internet, free tiers, region blocks', 'Cloud, paper fallback, paid server, AI relay']], [1.3, 2.3, 3.2], { size: 16 }),
+  tcap('Stakeholder hurdles'),
+  ...table(['Regulation', 'Requirement', 'Evolution', 'Response'], [
+    ['EUDR (EU 2023/1115, amended 2025/2650)', 'Deforestation-free proof with plot GPS', 'Large operators 30 Dec 2026, small 30 Jun 2027', 'Lot passport + EUDR pack'],
+    ['MSMED Act s.15–16; IT Act s.43B(h)', 'Pay MSMEs within 45 days or owe interest', 'Not tax-deductible for late buyers since FY 2023-24', 'Reminders; interest statements'],
+    ['GST e-invoicing', 'Above ₹5 crore turnover', 'Threshold falling', 'India Compliance app ready'], ['DPDP Act 2023 / Rules 2025', 'Consent and purpose limits', 'Phased over 18 months', 'Minimal data; paid AI key in production'],
+    ['Code on Wages 2019', 'Piece rates ≥ minimum wage', 'In force Nov 2025', 'Wage sheet for checking'], ['UP timber transit rules', 'Transit pass or exemption', 'Paper-based', 'Pass number per lot']], [1.7, 1.6, 1.6, 1.9], { size: 16 }),
+  tcap('Regulatory requirements'));
+
+add(H1('Appendix K. Operations, hosting and incidents'),
+  ...table(['Component', 'Where', 'Notes'], [
+    ['ERPNext v16', 'Frappe Cloud (bdt-grp-project.m.frappe.cloud)', 'System of record; API token used only by n8n'], ['n8n 2.42.7', 'Render free plan, Singapore; data in Supabase Postgres', '25 workflows; secrets in environment variables'],
+    ['Telegram bot', '@bdtgrp_bot', 'Webhook with secret token'], ['Make.com', 'Scenario “Owner morning digest (09:00)”', 'Calls the digest webhook daily'],
+    ['Gemini AI relay', 'Vercel project shivalik-ai-relay (US, iad1)', 'Pass-through; stores no keys'], ['Demo app', 'docs/demo_app/index.html', 'Same endpoints as Power Apps']], [1.4, 2.6, 2.6], { size: 16 }),
+  tcap('Where everything runs'),
+  ...table(['Date', 'Incident', 'Cause', 'Fix'], [
+    ['6 Dec', 'AI answered in Hinglish to an English question', 'Previous chat turn in Hinglish', 'Reply in the language of the latest message'],
+    ['7 Dec', 'AI unavailable on the live server (HTTP 400)', 'Google blocks the Render server’s location for the Gemini API', 'Requests routed through a small Vercel relay in the US'],
+    ['7 Dec', 'Free AI quota exhausted after a few questions', 'Per-minute limit per model', 'Fallback chain gemini-3.6-flash → 3.5-flash → 3.7-flash'],
+    ['7 Dec', 'Production completion refused (overlap, missing account)', 'Drying station capacity 1; workstation costs need an expense account in v16', 'Drying capacity 10; costs booked to Expenses Included In Valuation']], [0.7, 2, 2, 2], { size: 16 }),
+  tcap('Incidents found by testing and how they were fixed'),
+  ...table(['Test (7 Dec)', 'Result'], [['Production → dispatch → invoice → payment → trace (test_spine steps 7–9)', '8/8 pass'], ['Every Telegram command as owner/supervisor/artisan (16 screens)', 'Pass'],
+    ['Demo app: jobs, report 15/30, office view', 'Pass'], ['AI on live bot via relay (English and Hindi)', 'Pass'], ['ERPNext screenshots via login (25+)', 'Done']], [4.6, 2]),
+  tcap('Tests on 7 December'),
+  ...table(['Video', 'Length', 'Content'], [['reports/Shivalik_Demo_Video.mp4', '3:50, voice-over', 'Short demo for the report link'],
+    ['reports/Shivalik_Full_Walkthrough.mp4', '10:54, captions', 'Full walkthrough: 8 chapters incl. dispatch, every Telegram feature, live demo app']], [2.6, 1.2, 2.8]),
+  tcap('Demonstration videos'));
+
 const doc = new Document({
   creator: 'BDT Group', title: 'Digitizing Local Manufacturing through Cloud ERP Integration – Shivalik Woodcraft Works', description: 'Group report, Building Digital Transformation',
   styles: {
