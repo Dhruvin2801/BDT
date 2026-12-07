@@ -3,7 +3,7 @@ import json, os, pathlib, urllib.parse
 import requests
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-for line in (ROOT / ".env").read_text().splitlines():
+for line in ((ROOT / ".env").read_text().splitlines() if (ROOT / ".env").exists() else []):  # GitHub Actions: env from secrets
     if "=" in line and not line.strip().startswith("#"):
         k, v = line.split("=", 1)
         os.environ.setdefault(k.strip(), v.strip())
