@@ -32,7 +32,7 @@ input,textarea,select{width:100%;font-size:16px;padding:12px;border:1.5px solid 
 </style></head><body><div class="phone" id="app"></div>
 <script>
 const BASE='https://shivalik-n8n.onrender.com/webhook/';
-const USERS=[{id:'HR-EMP-00008',name:'Ajay Gupta',role:'Artisan',ws:'Finishing'},{id:'HR-EMP-00005',name:'Mohan Lal',role:'Artisan',ws:'Assembly'},
+const USERS=[{id:'HR-EMP-00003',name:'Amit Singh',role:'Artisan',ws:'Cutting'},{id:'HR-EMP-00008',name:'Ajay Gupta',role:'Artisan',ws:'Finishing'},{id:'HR-EMP-00005',name:'Mohan Lal',role:'Artisan',ws:'Assembly'},
  {id:'HR-EMP-00002',name:'Ravi Kumar',role:'Supervisor'},{id:'HR-EMP-00001',name:'Raj Sharma',role:'Owner'},{id:'HR-EMP-00014',name:'Neha Jain',role:'Accountant'}];
 const m=location.hash.match(/key=([^&]+)/); if(m){sessionStorage.setItem('k',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname);}
 const S={me:null,jobs:[],job:null,q:0,office:null,msg:''};
