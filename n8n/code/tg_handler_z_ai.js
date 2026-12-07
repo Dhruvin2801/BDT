@@ -83,8 +83,13 @@ ${aiCmds}
   } else aiUserParts.push({ text: aiQ });
   const aiContents = [...aiH, { role: 'user', parts: aiUserParts }];
   await tg('sendChatAction', { chat_id: chat, action: 'typing' });
-  const aiPost = (m, body) => H.httpRequest({ method: 'POST', url: `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,
-    headers: { 'x-goog-api-key': $env.GEMINI_API_KEY, 'Content-Type': 'application/json' }, body, json: true, timeout: 60000 });
+  const aiPost = async (m, body) => { // full response so Google's error message is visible (n8n hides it otherwise)
+    const r = await H.httpRequest({ method: 'POST', url: `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,
+      headers: { 'x-goog-api-key': String($env.GEMINI_API_KEY).trim(), 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      timeout: 60000, returnFullResponse: true, ignoreHttpStatusErrors: true });
+    let data = r.body; if (typeof data === 'string') { try { data = JSON.parse(data); } catch (x) { } }
+    if (r.statusCode >= 400) { const err = new Error(`${r.statusCode} ${((data || {}).error || {}).message || String(data).slice(0, 120)}`); err.httpCode = r.statusCode; throw err; }
+    return data; };
   // free plan has a per-minute limit per model: if one model is busy (429/5xx), try the next (each model has its own allowance)
   const aiModels = [aiModel, ...($env.GEMINI_FALLBACK_MODELS || 'gemini-3.5-flash,gemini-3.7-flash').split(',').map(x => x.trim()).filter(x => x && x !== aiModel)];
   let aiModelUsed = aiModel;
@@ -116,8 +121,11 @@ ${aiCmds}
       aiContents.push({ role: 'user', parts: resp });
     }
   } catch (e) {
-    const code = (e.httpCode || (e.response || {}).status || '') + '';
-    await say(code === '429' ? '🤖 The free AI limit is used up for now. Please try again in a minute, or use /menu.' : `🤖 AI assistant is not available right now (${code || 'error'}). Please use /menu.`);
+    const code = (e.httpCode || (e.response || {}).status || (e.cause || {}).status || '') + '';
+    const why = String((((e.response || {}).body || {}).error || {}).message || e.description || e.message || e).replace(/key=[^&\s]+/g, 'key=…').slice(0, 160);
+    await say(/429|quota|exhausted/i.test(code + why) ? '🤖 The free AI limit is used up for now. Please try again in a minute, or use /menu.'
+      : `🤖 AI assistant is not available right now (${code || 'error'}). Please use /menu.` + (role === 'Owner' ? `
+(detail for the owner: ${why})` : ''));
     return [{ json: { route: 'ai-error', code, err: String(e.message || e).slice(0, 200) } }];
   }
   aiAnswer = (aiAnswer || 'Sorry, I could not find an answer. Try /menu.').replace(/\*\*?/g, '').slice(0, 3900);

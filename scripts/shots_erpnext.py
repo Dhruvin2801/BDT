@@ -26,6 +26,13 @@ SHOTS = [
     ("erp_12_sales_invoice", "/app/sales-invoice/SINV-26-00004", "Reminder stage"),
     ("erp_13_stock_projected", "/app/query-report/Stock Projected Qty", None),
     ("erp_14_work_order_list", "/app/work-order", None),
+    ("erp_15_work_order", "/app/work-order/MFG-WO-2026-00009", "tab:Operations"),
+    ("erp_16_quality_inspection", "/app/quality-inspection/MAT-QA-2026-00001", "Readings"),
+    ("erp_17_purchase_receipt", "/app/purchase-receipt/PR-26-00013", "Items"),
+    ("erp_18_material_issue", "/app/stock-entry/MAT-STE-00017", "wheel:550"),
+    ("erp_19_item_tr02", "/app/item/TR-02", None),
+    ("erp_20_sales_order_activity", "/app/sales-order/SAL-ORD-2026-00004", "wheel:6000"),
+    ("erp_21_supplier_list", "/app/supplier", None),
 ]
 
 
@@ -48,13 +55,18 @@ def main():
         print("login:", r.status, r.json().get("message"))  # session cookie is now in the browser context
         if not r.ok:
             raise SystemExit("ERPNext login failed - check ERP_LOGIN_EMAIL / ERP_LOGIN_PASSWORD in .env")
-        for name, path, section in SHOTS:
+        import sys
+        only = sys.argv[1:]
+        for name, path, section in [x for x in SHOTS if not only or any(o in x[0] for o in only)]:
             try:
                 pg.goto(URL + path)
                 settle(pg, 3 if "query-report" in path else 1.5)
                 pg.screenshot(path=str(OUT / f"{name}.png"))
                 msg = "top"
                 if section:
+                    if section.startswith("wheel:"):  # plain scroll by N pixels
+                        pg.mouse.move(700, 450); pg.mouse.wheel(0, int(section[6:])); time.sleep(1.5)
+                        pg.screenshot(path=str(OUT / f"{name}_section.png")); print(name, msg + " + scrolled"); continue
                     if section.startswith("tab:"):  # section lives on a form tab: click it
                         loc = pg.locator(".form-tabs .nav-link", has_text=section[4:]).first
                         if loc.count():
