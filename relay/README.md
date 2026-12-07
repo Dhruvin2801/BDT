@@ -1,0 +1,1 @@
+Vercel relay source is in the deployment (api/gemini.js): forwards POST ?model=<gemini-model> with the caller's x-goog-api-key to Google generateContent; stores no keys. Project: shivalik-ai-relay (Dhruvin's Vercel, region iad1).

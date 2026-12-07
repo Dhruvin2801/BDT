@@ -84,7 +84,7 @@ ${aiCmds}
   const aiContents = [...aiH, { role: 'user', parts: aiUserParts }];
   await tg('sendChatAction', { chat_id: chat, action: 'typing' });
   const aiPost = async (m, body) => { // full response so Google's error message is visible (n8n hides it otherwise)
-    const r = await H.httpRequest({ method: 'POST', url: `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,
+    const r = await H.httpRequest({ method: 'POST', url: $env.GEMINI_RELAY_URL ? `${$env.GEMINI_RELAY_URL}?model=${m}` : `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, // relay: Google blocks the Render server's location
       headers: { 'x-goog-api-key': String($env.GEMINI_API_KEY).trim(), 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       timeout: 60000, returnFullResponse: true, ignoreHttpStatusErrors: true });
     let data = r.body; if (typeof data === 'string') { try { data = JSON.parse(data); } catch (x) { } }

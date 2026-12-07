@@ -39,7 +39,7 @@ Findings: the free Gemini key hits a per-minute limit after a few questions (429
 
 ## 7 Dec: live checks through Telegram Web
 - Artisan → supervisor flow on the live bot (real screenshots `docs/images/telegram/tg_06…09`): Mohan Lal (demo artisan, temporarily moved to Finishing) reported 25/50 on PO-JOB00011 → supervisor approved → ERPNext time log 25 posted against HR-EMP-00005 ✔. Workstation restored to Assembly.
-- **AI assistant FAILS on the live server**: Google returns `400 User location is not supported for the API use` for requests from the Render server (Singapore region; its shared outbound address is apparently geolocated to an unsupported location). The same code works from India (laptop). Fix options: a small relay in a supported region (e.g. Vercel, US), or a paid Gemini key / other AI provider. Until then the bot replies "AI assistant is not available".
+- **AI assistant FAILS on the live server**: Google returns `400 User location is not supported for the API use` for requests from the Render server (Singapore region; its shared outbound address is apparently geolocated to an unsupported location). The same code works from India (laptop). Fix options: a small relay in a supported region (e.g. Vercel, US), or a paid Gemini key / other AI provider. **Fixed 7 Dec 11:32:** relay `https://shivalik-ai-relay.vercel.app/api/gemini` (Vercel project shivalik-ai-relay, US region, stores no keys; env GEMINI_RELAY_URL on Render). Live answer: no late orders; C01 owes ₹10,040 (SINV-26-00003 ₹6,800 + SINV-26-00004 ₹3,240) ✔.
 
 ## Data fixes on 5 Dec
 - Workstation hour rates were ₹0 (ERPNext v16 sums operating components): set Labour + Power and tools per workstation (`setup_custom.py workstation_rates`).
