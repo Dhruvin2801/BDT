@@ -91,6 +91,21 @@ with sync_playwright() as p:
         finally:
             erp_set_ws("HR-EMP-00005", "Assembly")
             send("/as owner", settle=2)
+    if run("tour"):  # one real screenshot per bot feature (owner unless noted); hold is resumed and the problem flag cleared after
+        send("/as owner", settle=2)
+        for name, cmd, w, t in [("t01_dashboard", "/dashboard", "dashboard", 60), ("t02_orders", "/orders", "", 40), ("t03_link", "/link", "", 60),
+                                ("t04_labels", "/labels", "", 60), ("t05_jobs", "/jobs", "Shop floor", 60), ("t06_pending", "/pending", "", 60),
+                                ("t07_cost", "/cost SAL-ORD-2026-00004", "", 90), ("t08_eudr", "/eudr", "", 60), ("t09_usage", "/usage", "", 60),
+                                ("t10_score", "/score", "", 90), ("t11_wages", "/wages", "", 90),
+                                ("t12_hold", "/hold SAL-ORD-2026-00004 buyer asked to wait (demo)", "", 60), ("t13_resume", "/resume SAL-ORD-2026-00004", "", 60),
+                                ("t14_ai_hindi", "C01 ka kitna paisa baaki hai aur kaunsa bill 45 din se upar hai?", "", 150)]:
+            send(cmd, wait_text=w or None, timeout=t, settle=4); shot("tg_" + name); time.sleep(3)
+        requests.get(E["RENDER_URL"].rstrip("/") + "/webhook/n5-digest?send=1", headers={"x-api-key": E["N1_API_KEY"]}, timeout=120)
+        time.sleep(10); shot("tg_t15_digest")
+        send("/as artisan", settle=3)
+        send("/problem PO-JOB00004 stain tin almost empty", timeout=60, settle=4); shot("tg_t16_problem")
+        requests.put(f"{E['ERP_URL']}/api/resource/Job Card/PO-JOB00004", headers=H, json={"shivalik_problem": ""}, timeout=30)
+        send("/as owner", settle=2)
     if run("history"):
         pg.reload(); pg.wait_for_selector("#editable-message-text", timeout=60000); time.sleep(3)
         history("tg_10_owner_confirmed_history", "confirmed for")
