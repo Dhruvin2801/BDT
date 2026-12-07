@@ -157,6 +157,8 @@ Power Apps builder: [docs/POWERAPPS_BUILD_GUIDE.md](docs/POWERAPPS_BUILD_GUIDE.m
 6. `python report_build/make_data.py && node report_build/build_report.js` regenerates the Word report (then open it in Word and update the table of contents, or run `report_build/word_finalize.ps1`).
 
 ## Status (6 Dec 2026)
+**Submission report (7 Dec):** `reports/Shivalik_BDT_Group_Report.docx` / `.pdf` – short version that follows the professor's guidelines (15-page body + appendices, spaces left for Power Apps / Telegram / Make screenshots). Built from `report_build/final_content.js` with `python report_build/make_final.py`. The 64-page `reports/Shivalik_BDT_Report.docx` is the detailed reference version.
+
 6 Dec: AI assistant N6 live (`n8n/code/tg_handler_z_ai.js`; key set on Render with `scripts/render_env.py`); ERPNext full-screen screenshots taken by `scripts/shots_erpnext.py` and placed in the Word report; ~4-minute narrated demo video built by `video_build/make_video.py` → `reports/Shivalik_Demo_Video.mp4`.
 
 Live and tested: order intake (N1), supplier confirmation (N2), dashboards, lot passport, receivables, costing, cash forecast, piece-rate wages, scorecard, Power Apps endpoints. Built, awaiting a full live rehearsal: artisan progress via Telegram (N3), dispatch notice (N4), EUDR pack. GST e-invoice is a placeholder (demo company has no GSTIN).
