@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shivalik Karigar App</title>
+<!-- Demo stand-in for the Power Apps app. Calls the same n8n endpoints as Power Automate flows PA1/PA2/PA3.
+     The API key is NOT in this file: open with #key=<key> once (kept in sessionStorage) or type it on the login screen. -->
+<style>
+:root{--paper:#faf7f2;--ink:#1c1b19;--muted:#6b665d;--teak:#8a5a2b;--teak2:#f3e8dc;--green:#2f7d4f;--greenS:#e6f2ec;--amber:#b7680c;--amberS:#fcf1e2;--red:#b3261e;--redS:#fbe9e6;--line:#e7e0d4;--card:#fff}
+*{box-sizing:border-box}body{margin:0;background:#e9e4dc;font-family:'Segoe UI',system-ui,Arial,sans-serif;color:var(--ink)}
+.phone{max-width:420px;min-height:100vh;margin:0 auto;background:var(--paper);display:flex;flex-direction:column}
+header{background:var(--teak);color:#fff;padding:16px 18px 14px;display:flex;align-items:center;gap:12px}
+header .back{background:none;border:0;color:#fff;font-size:24px;cursor:pointer;padding:0 4px}
+header h1{font-size:19px;margin:0;font-weight:600}header small{display:block;opacity:.85;font-size:13px}
+main{flex:1;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.tile{display:flex;align-items:center;gap:14px;font-size:17px;font-weight:600;cursor:pointer;min-height:64px}
+.tile .ic{width:44px;height:44px;border-radius:12px;background:var(--teak2);display:flex;align-items:center;justify-content:center;font-size:22px}
+.tile span.sub{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+.btn{background:var(--teak);color:#fff;border:0;border-radius:12px;padding:14px;font-size:17px;font-weight:600;width:100%;cursor:pointer;min-height:54px}
+.btn.green{background:var(--green)}.btn.ghost{background:#fff;color:var(--teak);border:1.5px solid var(--teak)}.btn:disabled{opacity:.5}
+.qty{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.qty button{border:1.5px solid var(--line);background:#fff;border-radius:12px;font-size:20px;font-weight:700;padding:14px 0;cursor:pointer}
+.qty button.on{background:var(--green);color:#fff;border-color:var(--green)}
+.bar{height:10px;background:#eee8df;border-radius:6px;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--green)}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:20px;background:var(--teak2);color:var(--teak)}
+.chip.amber{background:var(--amberS);color:var(--amber)}.chip.red{background:var(--redS);color:var(--red)}.chip.green{background:var(--greenS);color:var(--green)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.muted{color:var(--muted);font-size:13px}
+h2{font-size:15px;margin:6px 0 0;color:var(--teak);text-transform:uppercase;letter-spacing:.05em}
+input,textarea,select{width:100%;font-size:16px;padding:12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font-family:inherit}
+.big{font-size:30px;font-weight:700;color:var(--teak)}
+.center{text-align:center}.tick{font-size:64px}
+.note{font-size:12px;color:var(--muted);text-align:center;padding:10px}
+.spin{text-align:center;padding:40px;color:var(--muted)}
+</style></head><body><div class="phone" id="app"></div>
+<script>
+const BASE='https://shivalik-n8n.onrender.com/webhook/';
+const USERS=[{id:'HR-EMP-00008',name:'Ajay Gupta',role:'Artisan',ws:'Finishing'},{id:'HR-EMP-00005',name:'Mohan Lal',role:'Artisan',ws:'Assembly'},
+ {id:'HR-EMP-00002',name:'Ravi Kumar',role:'Supervisor'},{id:'HR-EMP-00001',name:'Raj Sharma',role:'Owner'},{id:'HR-EMP-00014',name:'Neha Jain',role:'Accountant'}];
+const m=location.hash.match(/key=([^&]+)/); if(m){sessionStorage.setItem('k',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname);}
+const S={me:null,jobs:[],job:null,q:0,office:null,msg:''};
+const rs=n=>'₹'+Number(n||0).toLocaleString('en-IN');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function call(ep,body){const r=await fetch(BASE+ep,{method:'POST',headers:{'Content-Type':'application/json','x-api-key':sessionStorage.getItem('k')||''},body:JSON.stringify({employee:S.me.id,...body})});return r.json();}
+function view(title,sub,back,html){document.getElementById('app').innerHTML=`<header>${back?`<button class="back" onclick="${back}">‹</button>`:''}<div><h1>${title}</h1>${sub?`<small>${sub}</small>`:''}</div></header><main>${html}</main>`;}
+function wait(t){view(t,'',null,'<div class="spin">Connecting… पहली बार 1 मिनट लग सकता है<br><br>⏳</div>');}
+function login(){view('Shivalik Karigar App','Sign in',null,`<div class="card"><b>Choose your account</b><p class="muted">Demo: the real app signs you in with Microsoft and finds your ERPNext employee in a SharePoint list.</p>
+${USERS.map((u,i)=>`<div class="card tile" onclick="pick(${i})"><div class="ic">${u.role==='Artisan'?'🪚':u.role==='Owner'?'👑':u.role==='Supervisor'?'🧑‍🔧':'🧾'}</div><div>${u.name}<span class="sub">${u.role}${u.ws?' · '+u.ws:''}</span></div></div>`).join('')}</div>
+${sessionStorage.getItem('k')?'':'<div class="card"><input id="k" type="password" placeholder="API key (from the team)"></div>'}`);}
+function pick(i){const k=document.getElementById('k');if(k&&k.value)sessionStorage.setItem('k',k.value.trim());S.me=USERS[i];home();}
+function home(){const u=S.me,art=u.role==='Artisan';view(`Namaste, ${u.name.split(' ')[0]} 🙏`,`${u.role}${u.ws?' · '+u.ws:''}`,null,
+ (art?`<div class="card tile" onclick="jobs()"><div class="ic">📋</div><div>My jobs / मेरे काम<span class="sub">Report how many pieces are done</span></div></div>
+ <div class="card tile" onclick="problem()"><div class="ic">⚠️</div><div>Problem / समस्या<span class="sub">Tell the supervisor</span></div></div>`
+ :`<div class="card tile" onclick="office('orders')"><div class="ic">📦</div><div>Orders<span class="sub">Status of every order</span></div></div>
+ <div class="card tile" onclick="office('money')"><div class="ic">💰</div><div>Money to collect<span class="sub">Unpaid invoices, MSMED interest</span></div></div>
+ <div class="card tile" onclick="office('appr')"><div class="ic">✅</div><div>Approvals<span class="sub">Reports waiting for the supervisor</span></div></div>
+ <div class="card tile" onclick="jobs()"><div class="ic">🏭</div><div>Shop floor<span class="sub">All open jobs</span></div></div>`)+
+ `<div class="card tile" onclick="window.open('https://t.me/bdtgrp_bot')"><div class="ic">✈️</div><div>Open Telegram bot<span class="sub">Approvals and AI assistant</span></div></div>
+ <button class="btn ghost" onclick="login()">Sign out</button><div class="note">Demo web app · same n8n endpoints as the Power Apps app (PA1–PA3)</div>`);}
+async function jobs(){wait('My jobs');const r=await call('mobile-jobs',{});if(r.status!=='ok'){view('My jobs','','home()',`<div class="card">${esc(r.message)}</div>`);return;}
+ S.jobs=r.jobs;view('My jobs / मेरे काम',`${r.jobs.length} open · ${esc(r.role)}`,'home()',r.jobs.length?r.jobs.map((j,i)=>`<div class="card" onclick="openJob(${i})" style="cursor:pointer">
+ <div class="row"><b>${esc(j.operation)}</b>${j.review_status==='Awaiting review'?'<span class="chip amber">Waiting approval</span>':''}</div>
+ <div class="muted">${esc(j.item)} · ${esc(j.workstation)} · ${esc(j.job_card)}</div>
+ <div class="row muted" style="margin-top:6px"><span>Done ${j.reported_qty} / ${j.target_qty}</span><span>${Math.round(j.reported_qty/j.target_qty*100)}%</span></div><div class="bar"><i style="width:${j.reported_qty/j.target_qty*100}%"></i></div></div>`).join(''):'<div class="card">No open jobs right now. / अभी कोई काम नहीं।</div>');}
+function openJob(i){S.job=S.jobs[i];S.q=0;const j=S.job,steps=[...new Set([.25,.5,.75,1].map(f=>Math.round(j.target_qty*f)))].filter(q=>q>j.reported_qty);
+ view('Report progress','प्रगति बताएं','jobs()',`<div class="card"><b>${esc(j.operation)} · ${esc(j.item)}</b><div class="muted">${esc(j.job_card)} · already reported ${j.reported_qty}/${j.target_qty}</div></div>
+ <div class="card"><b>How many are done IN TOTAL so far?</b><div class="muted">अब तक कुल कितने पूरे हुए?</div><br>
+ <div class="qty">${steps.map(q=>`<button onclick="setQ(${q},this)">${q}</button>`).join('')}</div><br><input id="qi" type="number" placeholder="or type a number" oninput="S.q=+this.value;document.querySelectorAll('.qty button').forEach(b=>b.classList.remove('on'))"></div>
+ <div class="card"><label><input type="checkbox" id="pt" style="width:auto" onchange="pb.style.display=this.checked?'block':'none'"> There is a problem / समस्या है</label><textarea id="pb" rows="2" style="display:none;margin-top:8px" placeholder="What is wrong?"></textarea></div>
+ <div id="err" class="muted" style="color:var(--red)"></div><button class="btn green" id="go" onclick="send()">Send to supervisor / भेजें</button>`);}
+function setQ(q,b){S.q=q;document.querySelectorAll('.qty button').forEach(x=>x.classList.remove('on'));b.classList.add('on');document.getElementById('qi').value='';}
+async function send(){const j=S.job,q=S.q,pt=document.getElementById('pt').checked,pb=pt?document.getElementById('pb').value.trim():'';
+ if(!(q>j.reported_qty&&q<=j.target_qty)){document.getElementById('err').textContent=`Choose a total between ${j.reported_qty+1} and ${j.target_qty}.`;return;}
+ const g=document.getElementById('go');g.disabled=true;g.textContent='Sending…';const r=await call('mobile-progress',{job_card:j.job_card,qty:q,problem:pb});
+ view(r.status==='ok'?'Sent ✓':'Not sent','', 'jobs()',`<div class="card center"><div class="tick">${r.status==='ok'?'✅':'⚠️'}</div><div class="big">${r.status==='ok'?q+' / '+j.target_qty:''}</div><p>${esc(r.message)}</p>
+ <p class="muted">${r.status==='ok'?'The supervisor will approve on Telegram. Nothing is posted to ERPNext before that (rule R4).<br>सुपरवाइज़र टेलीग्राम पर मंज़ूर करेंगे।':''}</p></div><button class="btn" onclick="jobs()">Back to my jobs</button>`);}
+async function problem(){wait('Problem');const r=await call('mobile-jobs',{});S.jobs=r.jobs||[];view('Report a problem','समस्या बताएं','home()',`<div class="card"><select id="pj">${S.jobs.map(j=>`<option value="${esc(j.job_card)}">${esc(j.operation)} · ${esc(j.item)}</option>`).join('')}</select><br><br><textarea id="pt2" rows="3" placeholder="e.g. no stain left"></textarea></div><button class="btn" onclick="sendProb()">Send</button>`);}
+async function sendProb(){const t=document.getElementById('pt2').value.trim();if(!t)return;const r=await call('mobile-progress',{job_card:document.getElementById('pj').value,qty:0,problem:t});view('Problem','', 'home()',`<div class="card center"><div class="tick">📨</div><p>${esc(r.message)}</p></div>`);}
+async function office(tab){wait('Office');if(!S.office||tab==='refresh'){S.office=await call('mobile-office',{});}const o=S.office;
+ if(o.status!=='ok'){view('Office','','home()',`<div class="card">${esc(o.message)}</div>`);return;}
+ const st=s=>s==='Late'?'red':s==='Confirmed'?'green':s==='On hold'?'':'amber';
+ const html={orders:`<h2>Orders</h2>${o.orders.map(x=>`<div class="card"><div class="row"><b>${esc(x.order)}</b><span class="chip ${st(x.state)}">${esc(x.state)}</span></div><div class="muted">${esc(x.customer)} · ${rs(x.value)} · date ${esc(x.date)}</div><div class="bar"><i style="width:${x.delivered_pct}%"></i></div><div class="muted">${x.delivered_pct}% delivered</div></div>`).join('')}`,
+ money:`<div class="card center"><div class="muted">To collect</div><div class="big">${rs(o.to_collect)}</div></div><h2>Unpaid invoices</h2>${o.dues.map(d=>`<div class="card"><div class="row"><b>${esc(d.invoice)}</b><b>${rs(d.amount)}</b></div><div class="row muted"><span>${esc(d.customer)} · ${d.days} days</span><span class="chip ${d.band==='45+'?'red':d.band==='15-45'?'amber':'green'}">${esc(d.band)} days</span></div>${d.interest?`<div class="muted" style="color:var(--red)">MSMED interest owed: ${rs(d.interest)}</div>`:''}</div>`).join('')}`,
+ appr:`<h2>Waiting for approval</h2>${o.approvals.length?o.approvals.map(a=>`<div class="card"><b>${esc(a.reported_by)} reports ${a.reported_qty}/${a.target_qty}</b><div class="muted">${esc(a.operation)} · ${esc(a.item)} · ${esc(a.job_card)}</div></div>`).join('')+'<button class="btn green" onclick="window.open(\'https://t.me/bdtgrp_bot\')">Approve in Telegram</button>':'<div class="card">Nothing waiting. ✅</div>'}<p class="muted">Approval stays on Telegram so every approval is recorded with the supervisor’s identity (R4).</p>`}[tab]||'';
+ view('Office',`${esc(o.employee_name)} · ${esc(o.role)}`,'home()',`<div class="row" style="gap:6px">${['orders','money','appr'].map(t=>`<button class="btn ${t===tab?'':'ghost'}" style="padding:8px;min-height:40px;font-size:14px" onclick="office('${t}')">${{orders:'Orders',money:'Money',appr:'Approvals'}[t]}</button>`).join('')}</div>${html}`);}
+login();
+</script></body></html>
