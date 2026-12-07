@@ -37,6 +37,10 @@ Local harness ran the real router code against live ERPNext + Gemini (Telegram c
 | Artisan (/as) | aaj 50 tray ka assembly pura ho gaya | get_my_jobs | Correctly said no open assembly job (PO-JOB00010 already 50/50 approved) ✔ |
 Findings: the free Gemini key hits a per-minute limit after a few questions (429) → bot now tries gemini-3.6-flash → 3.5-flash → 3.7-flash; 3.7/3.8 take 30–40 s per step, so they are back-ups only. Answers were in Hinglish for an English question after a Hinglish one → prompt now says "language of the LATEST message" (fix not yet re-tested with a mixed-language chat). Live check: question sent to the Render webhook returned 200. Voice notes not yet tested live — send one on Telegram.
 
+## 7 Dec: live checks through Telegram Web
+- Artisan → supervisor flow on the live bot (real screenshots `docs/images/telegram/tg_06…09`): Mohan Lal (demo artisan, temporarily moved to Finishing) reported 25/50 on PO-JOB00011 → supervisor approved → ERPNext time log 25 posted against HR-EMP-00005 ✔. Workstation restored to Assembly.
+- **AI assistant FAILS on the live server**: Google returns `400 User location is not supported for the API use` for requests from the Render server (Singapore region; its shared outbound address is apparently geolocated to an unsupported location). The same code works from India (laptop). Fix options: a small relay in a supported region (e.g. Vercel, US), or a paid Gemini key / other AI provider. Until then the bot replies "AI assistant is not available".
+
 ## Data fixes on 5 Dec
 - Workstation hour rates were ₹0 (ERPNext v16 sums operating components): set Labour + Power and tools per workstation (`setup_custom.py workstation_rates`).
 - PUR-ORD-2026-00017 (S01, late) closed after the switch to S02 (PUR-ORD-2026-00018), with a comment; it no longer counts as cash out.

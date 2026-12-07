@@ -131,7 +131,7 @@ add(S1('4. Proposed solution'),
   H3('Step 4 · The shop floor reports, the supervisor approves (Module 3, R4)'),
   P('ERPNext turns the order into work orders with one job card per step. Artisans open their jobs on Telegram (or Power Apps) and tap how many pieces are done **in total**. The supervisor gets Approve / Reject; only on Approve is the time log posted, against the artisan, which also drives piece-rate pay.'),
   ...fig('docs/images/erpnext/erp_15_work_order.png', 'ERPNext: work order for 50 trays, linked to the sales order', 6.27, 3.9),
-  ...placeholder('Telegram on a phone: artisan taps “25 done” → supervisor taps “Approve”', 'Two phone screenshots side by side', 3.2),
+  ...fig('docs/images/report_crops/tg_artisan_supervisor.png', 'Telegram (real screenshots): the artisan sees the Finishing jobs and taps a total; the supervisor approves and ERPNext posts 25/50', 5.2, 5.4),
   ...fig('docs/images/erpnext/erp_06_job_card_section.png', 'ERPNext: job card time logs, posted only after approval and linked to the artisan', 6.27, 3.9),
   P('Office staff and artisans with Microsoft accounts can do the same in the **Shivalik Karigar App** (Power Apps). They sign in with Microsoft; a **SharePoint** list maps each account to an ERPNext employee and a second list logs every submission; **Power Automate** calls n8n, and the supervisor still approves on Telegram [16].'),
   ...fig('docs/images/report_crops/shivPA2mobileProgress.png', 'n8n: the Power Apps bridge (Power Automate → n8n → ERPNext + Telegram)', 4.8, 1.5),
@@ -180,7 +180,7 @@ add(S1('4. Proposed solution'),
     ['Full demo order end to end from a clean reset (9 steps)', '23/23 pass'], ['Order intake: wrong key, bad data, valid, repeat, changed repeat, status', '6/6 as designed'],
     ['Owner confirmed a real order on Telegram; late supplier switched to backup', 'Pass'], ['Owner digest via Make.com at 09:00', 'Pass'],
     ['Live web pages (dashboard, cash, wages, statement, passport, labels, scorecard, supplier form, costing)', '9/9 pass'],
-    ['AI assistant: 5 questions by owner, supervisor, artisan', 'All answers match ERPNext']], [4.6, 2]),
+    ['AI assistant: 5 questions by owner, supervisor, artisan (development copy)', 'All answers match ERPNext']], [4.6, 2]),
   tcap('Tests performed'));
 
 // ---------- 5 Implementation strategy ----------

@@ -46,7 +46,10 @@ with sync_playwright() as p:
 
     def tap(label, wait_text=None, timeout=60):
         n = bubbles()
-        pg.locator(".InlineButtons button", has_text=label).last.click()
+        import re as _re
+        btn = pg.get_by_role("button", name=_re.compile(_re.escape(label)))
+        if not btn.count(): btn = pg.locator("button", has_text=label)
+        btn.last.click()
         wait(n - 1, wait_text, timeout)
 
     def shot(name):
@@ -76,8 +79,12 @@ with sync_playwright() as p:
     if run("shop"):
         try:
             erp_set_ws("HR-EMP-00005", "Finishing")
-            send("/as artisan", settle=3); send("/kaam", wait_text="Your jobs", timeout=60)
-            tap("TR-02", wait_text="IN TOTAL"); shot("tg_06_artisan_qty")
+            send("/as artisan", settle=3); send("/kaam", timeout=60, settle=6)
+            try:
+                tap("TR-02", wait_text="IN TOTAL")
+            except Exception:
+                shot("debug_kaam"); raise
+            shot("tg_06_artisan_qty")
             tap("25", wait_text="Sent to supervisor"); shot("tg_07_artisan_sent")
             send("/as supervisor", wait_text="reports", timeout=60); shot("tg_08_supervisor_pending")
             tap("Approve", wait_text="Posted"); shot("tg_09_supervisor_approved")
