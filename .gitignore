@@ -14,3 +14,4 @@ CREDENTIALS_PRIVATE.md
 report_build/sheet*.png
 
 video_build/out/
+video_build/out_long/
