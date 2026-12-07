@@ -33,6 +33,10 @@ SHOTS = [
     ("erp_19_item_tr02", "/app/item/TR-02", None),
     ("erp_20_sales_order_activity", "/app/sales-order/SAL-ORD-2026-00004", "wheel:6000"),
     ("erp_21_supplier_list", "/app/supplier", None),
+    ("erp_22_delivery_note", "/app/delivery-note/DN-26-00003", "Items"),
+    ("erp_23_sales_invoice_paid", "/app/sales-invoice/SINV-26-00005", None),
+    ("erp_24_payment_entry", "/app/payment-entry/ACC-PAY-2026-00003", None),
+    ("erp_25_work_orders_done", "/app/work-order", None),
 ]
 
 

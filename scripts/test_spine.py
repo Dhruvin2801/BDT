@@ -227,7 +227,8 @@ def step6_receipts():
                 it.update({"use_serial_batch_fields": 1, "batch_no": lot})
         d = insert("Purchase Receipt", pr)
         if code == "WD-01":
-            qi = ins_submit("Quality Inspection", {"inspection_type": "Incoming", "reference_type": "Purchase Receipt",
+            old_qi = lst("Quality Inspection", [["reference_name", "=", d["name"]], ["docstatus", "=", 1]], fields=("name",))
+            qi = old_qi[0] if old_qi else ins_submit("Quality Inspection", {"inspection_type": "Incoming", "reference_type": "Purchase Receipt",
                 "reference_name": d["name"], "item_code": "WD-01", "sample_size": 4, "batch_no": lot, "inspected_by": "Administrator",
                 "quality_inspection_template": "Timber receipt", "status": "Accepted",
                 "readings": [{"specification": "Moisture content (%)", "numeric": 1, "reading_1": "10.5", "reading_2": "11.0",
@@ -253,6 +254,8 @@ def job_cards_complete(wo_name, qty):
         last = lst("Job Card Time Log", fields=("to_time",), order_by="to_time desc", limit=1) if False else []
         prev = [j["actual_end_date"] for j in lst("Job Card", [["docstatus", "=", 1]], fields=("actual_end_date",)) if j["actual_end_date"]]
         base = dt.datetime.combine(TODAY, dt.time(9, 0))
+        for j in lst("Job Card", [["docstatus", "!=", 2]], fields=("name",)):  # also draft cards' logs (avoid workstation overlap)
+            prev += [t["to_time"] for t in get("Job Card", j["name"]).get("time_logs", []) if t.get("to_time")]
         if prev:
             base = max(base, dt.datetime.fromisoformat(max(prev)[:19]) + dt.timedelta(minutes=5))
         CLOCK["t"] = base
@@ -296,10 +299,15 @@ def step7_production():
             print(f"   OPEN_JOBS: work order {wo} left with open job cards"); continue
         job_cards_complete(wo, qty)
         if not ST["se"].get(item + "-manufacture"):
-            se = method("erpnext.manufacturing.doctype.work_order.work_order.make_stock_entry", work_order_id=wo,
-                        purpose="Manufacture", qty=qty)
-            d = insert("Stock Entry", se)
-            qi = ins_submit("Quality Inspection", {"inspection_type": "In Process", "reference_type": "Stock Entry",
+            draft = lst("Stock Entry", [["work_order", "=", wo], ["purpose", "=", "Manufacture"], ["docstatus", "=", 0]], fields=("name",))
+            if draft:
+                d = get("Stock Entry", draft[0]["name"])
+            else:
+                se = method("erpnext.manufacturing.doctype.work_order.work_order.make_stock_entry", work_order_id=wo,
+                            purpose="Manufacture", qty=qty)
+                d = insert("Stock Entry", se)
+            old_qi = lst("Quality Inspection", [["reference_name", "=", d["name"]], ["docstatus", "=", 1]], fields=("name",))
+            qi = old_qi[0] if old_qi else ins_submit("Quality Inspection", {"inspection_type": "In Process", "reference_type": "Stock Entry",
                 "reference_name": d["name"], "item_code": item, "sample_size": qty, "inspected_by": "Administrator",
                 "quality_inspection_template": "Finished goods check", "status": "Accepted",
                 "remarks": "Supervisor check. TR-02: 1 unit rejected (finish crack), moved to Rejected." if item == "TR-02" else "Supervisor check, all OK.",
@@ -308,7 +316,9 @@ def step7_production():
             for it in d["items"]:
                 if it["item_code"] == item:
                     it["quality_inspection"] = qi["name"]
-            update("Stock Entry", d["name"], {"items": d["items"]})
+            for ac in d.get("additional_costs", []):  # workstation labour/power costs need an account (v16)
+                ac["expense_account"] = ac.get("expense_account") or "Expenses Included In Valuation - S"
+            update("Stock Entry", d["name"], {"items": d["items"], "additional_costs": d.get("additional_costs", [])})
             ST["se"][item + "-manufacture"] = submit("Stock Entry", d["name"])["name"]; save()
     if os.environ.get("OPEN_JOBS"):
         return
