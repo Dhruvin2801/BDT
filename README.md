@@ -5,11 +5,22 @@
 
 ![Architecture](docs/images/diagrams/architecture.png)
 
+## Final deliverables
+
+| File | What it is |
+|---|---|
+| [Shivalik_BDT_Final_Report.pdf](Shivalik_BDT_Final_Report.pdf) | Final group report (submission version) |
+| [Shivalik_BDT_Presentation.pptx](Shivalik_BDT_Presentation.pptx) | Class presentation: 13 main slides + linked annex, with speaker notes |
+| [Shivalik_BDT_Presentation.pdf](Shivalik_BDT_Presentation.pdf) | The same presentation as a PDF |
+
+
 ## Repository map (start here)
 
 ```text
 BDT/
 ├── README.md                  ← this page: what we built, links, tools, how to run
+├── Shivalik_BDT_Final_Report.pdf      ← final report
+├── Shivalik_BDT_Presentation.pptx/.pdf ← class presentation
 ├── reports/                   ← finished outputs to read
 │   ├── Shivalik_BDT_Report.docx          group report in Word (59 pp, screenshots, cost-benefit)
 │   ├── Local manufacturing digitization problems.md   research round 1 (India / Saharanpur)
