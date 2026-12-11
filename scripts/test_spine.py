@@ -249,7 +249,7 @@ def step6_receipts():
 CLOCK = {"t": None}
 
 
-def job_cards_complete(wo_name, qty):
+def job_cards_complete(wo_name, qty, upto_seq=None):  # upto_seq: only finish steps up to this sequence
     if CLOCK["t"] is None:
         last = lst("Job Card Time Log", fields=("to_time",), order_by="to_time desc", limit=1) if False else []
         prev = [j["actual_end_date"] for j in lst("Job Card", [["docstatus", "=", 1]], fields=("actual_end_date",)) if j["actual_end_date"]]
@@ -261,6 +261,8 @@ def job_cards_complete(wo_name, qty):
         CLOCK["t"] = base
     for jc in lst("Job Card", [["work_order", "=", wo_name]], fields=("name", "docstatus", "operation"), order_by="sequence_id asc"):
         if jc["docstatus"] == 1:
+            continue
+        if upto_seq and get("Job Card", jc["name"]).get("sequence_id", 0) > upto_seq:
             continue
         d = get("Job Card", jc["name"])
         start = CLOCK["t"]
