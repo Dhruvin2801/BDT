@@ -42,7 +42,10 @@ const showPending = async () => {
   for (const j of jobs) await say(`👷 ${(j.shivalik_reported_by || '').replace(/\s*\(.*\)$/, '')} reports ${j.shivalik_reported_qty}/${j.for_quantity}\n${j.operation} · ${j.production_item} · ${j.name}`,
     { reply_markup: { inline_keyboard: [[{ text: '✅ Approve', callback_data: `n3a|${j.name}|${j.shivalik_reported_qty}` }, { text: '❌ Reject', callback_data: `n3r|${j.name}|${j.shivalik_reported_qty}` }]] } });
 };
-if (DEMO && emp && emp.shivalik_bot_role === 'Owner' && /^\/as(\s|$)/.test(text)) {
+// Guest demo: anyone not registered (a visitor, the professor) plays the demo company. Owner by default, /as to switch.
+const GUEST = DEMO && !emp;
+const canSwitch = GUEST || (DEMO && emp && emp.shivalik_bot_role === 'Owner');
+if (canSwitch && /^\/as(\s|$)/.test(text)) {
   const want = (text.split(/\s+/)[1] || '').toLowerCase();
   if (!DEMO_EMP[want]) { await say('Demo mode: /as owner | /as supervisor | /as artisan'); return [{ json: { route: 'demo-help' } }]; }
   store.asRole[from.id] = want === 'owner' ? undefined : want;
@@ -52,12 +55,20 @@ if (DEMO && emp && emp.shivalik_bot_role === 'Owner' && /^\/as(\s|$)/.test(text)
   if (e.shivalik_bot_role === 'Supervisor') await showPending();
   return [{ json: { route: 'demo-as', as: want } }];
 }
-if (DEMO && emp && emp.shivalik_bot_role === 'Owner' && store.asRole[from.id]) {
-  emp = (await rlist('Employee', [['employee_number', '=', DEMO_EMP[store.asRole[from.id]]]], ['name', 'employee_name', 'shivalik_bot_role']))[0];
+if (canSwitch && (store.asRole[from.id] || GUEST)) {
+  emp = (await rlist('Employee', [['employee_number', '=', DEMO_EMP[store.asRole[from.id] || 'owner']]], ['name', 'employee_name', 'shivalik_bot_role']))[0];
   role = emp.shivalik_bot_role;
+}
+if (GUEST && /^\/(cancelorder|hold|resume|date)\b/.test(text)) {
+  await say('🎭 Guest demo: this command changes live orders, so it is off for guests. Try /dashboard, /orders, /dues, /cash or just ask a question.');
+  return [{ json: { route: 'guest-blocked' } }];
 }
 
 if (text.startsWith('/start') || text === '/whoami') {
+  if (GUEST) {
+    await say(`Namaste! 🙏 Welcome to the Shivalik Woodcraft demo.\nYou are trying the bot as ${emp.employee_name} (${role}).\nSwitch roles any time: /as owner | /as supervisor | /as artisan`);
+    await showMenu(role); return [{ json: { route: 'guest-start' } }];
+  }
   await say(emp ? `Namaste ${emp.employee_name} 🙏 You are registered as ${role}.\nSend /menu to see what you can do.`
     : `Namaste! 🙏 Your Telegram ID is ${from.id}.\nAsk the supervisor to put it in your Employee record in ERPNext (field "Telegram user ID").`);
   return [{ json: { route: 'start', from: from.id } }];
