@@ -1,4 +1,4 @@
-"""Builds docs/Shivalik_Every_Number_Explained.docx: every number, its source and its calculation, in plain words.
+﻿"""Builds docs/Shivalik_Every_Number_Explained.docx: every number, its source and its calculation, in plain words.
 Run: python report_build/make_numbers_doc.py   (then convert to PDF with Word)
 """
 import pathlib
@@ -253,6 +253,73 @@ T(["Source", "What we took from it"], [
     ["IndiaMART, Moglix, Parul Packaging listings (Nov 2026)", "Timber, finish and carton prices"],
     ["Frappe Cloud, n8n, Microsoft, Telegram price pages", "Hosting and licence costs"],
 ], [8, 9])
+
+# ---------------- 11 ----------------
+H("11. How we built the scenario: research, a conversation, then a model")
+P("Say it in this order:")
+B("**Secondary research first.** IHD & Crafts Council of India (₹270/day wage), UP MSME wood-unit project report (16% margin), "
+  "EPCH export statistics, D&B/UGRO MSME Sampark report (127-day cash cycle), World Bank SME adoption study, Christofi et al. 2013 "
+  "(fix the process before the ERP), Bansal 2014 (middlemen in Saharanpur), MSMED Act (45-day limit), EU deforestation regulation, ETV Bharat 2026 (input costs +20–30%).")
+B("**An informal conversation for the basic idea.** A relative who runs a small wood/furniture unit (fill in: who, where) explained how the business "
+  "really works: orders come through a middleman, timber supply is unreliable, payments come late, counts are kept in notebooks. "
+  "**He gave us the picture, not the numbers.** The numbers we set from research.")
+B("**Then the scenario and the simulation.** We designed Shivalik as a typical unit, then simulated a year of its orders to measure each problem with counts.")
+BOX("Careful", "Only mention the relative if it really happened, and be ready to say who and what they told you. Do not credit them with any number (70%, 60 days, etc.). "
+    "The report does not mention this conversation, so call it “an informal conversation to understand the business”, not an interview.")
+
+H("How the simulation works", 2)
+T(["Part", "What went in"], [
+    ["Products", "10 products, each with a recipe (boards, handles, finish, cartons) and 7–8 production steps"],
+    ["Real prices", "Timber: IndiaMART (mango ₹380–1,000 per cubic foot). Finish: Moglix. Cartons: Parul Packaging. Wages: UP minimum-wage notice, 1 Oct 2026 (skilled ₹16,251 a month)"],
+    ["Fictional parties", "6 customers (C01 distributor + retailers) and 6 suppliers with quoted lead times (S01 says 5 days, backup S02 says 2)"],
+    ["What it did", "52 weeks of orders (Nov 2025 – Nov 2026). For each order: check stock against the recipe, order timber, delay the order if material is short, queue work at each workstation"],
+    ["Patterns built in on purpose", "Festive peak in October (×1.55); finishing is the bottleneck; S01 late about 4 in 10; about a third of orders hit a shortage; distributor pays in about 66 days"],
+    ["Output", "220 orders, 522 purchase orders, 3,744 job steps → we counted the “before” numbers, e.g. 127 of 220 on time = 57.7%"],
+    ["Where it is", "data/BDT_Wooden_Decor_Inventory.xlsx in our repo (seeded, so it is reproducible)"],
+], [3.5, 13.5])
+P("**Say:** “We simulated to measure the size of each problem with counts, not guesses. The patterns came from our research, so the results describe our scenario, not discoveries about a real firm.”", italic=True)
+
+# ---------------- 12 ----------------
+H("12. The 45–60 second tools explanation")
+T(["Order", "Screen", "Time"], [
+    ["1", "v7 deck slide 3, “What we built” (the backbone)", "≈ 25 s"],
+    ["2", "n8n workflow list (shivalik-n8n.onrender.com, after login)", "≈ 15 s"],
+    ["3", "ERPNext Job Card list (open jobs, one per artisan's trade)", "≈ 15 s"],
+    ["Spare", "Slide 19 (A4, “Why these tools”), only if the professor asks why", ""],
+], [1.5, 13, 2.5])
+BOX("Script (≈140 words)",
+    "“We fixed the process first with six rules, then picked one tool per job. **ERPNext** is the single record: every order, recipe, stock item, "
+    "timber lot, job and invoice lives here. [show ERPNext] These are today's jobs, one per artisan's trade. **n8n** is where the rules live: "
+    "25 workflows in six modules. [show n8n] For example, when an order arrives, n8n checks every material and machine before the owner can promise a date, "
+    "and nothing an artisan reports is posted until the supervisor approves. People never log into ERPNext: artisans and the owner use a **Telegram** bot in Hindi, "
+    "and office staff can use **Power Apps**. **Make.com** sends the owner a 09:00 summary every morning, and **Gemini** answers questions in Hindi, but read-only. "
+    "Everything is live: one real order ran start to finish with 23 of 23 checks passing.”")
+
+H("Where the jobs screen is in ERPNext", 2)
+B("**Job cards (one per step, what artisans work on):** bdt-grp-project.m.frappe.cloud/app/job-card → filter Status = Open. "
+  "The 6 ready jobs are PO-JOB00040, 00047 (Cutting, Amit Singh), 00056, 00064 (Carving, Mohan Lal), 00073, 00080 (Finishing, Ajay Gupta).")
+B("**Work orders (one per product batch):** bdt-grp-project.m.frappe.cloud/app/work-order → MFG-WO-2026-00016 to 00021.")
+B("From the menu: search bar → type “Job Card” (or “Work Order”) → open the list. Tip: add the Workstation column (list settings) so the three trades show side by side.")
+
+H("Do we mention Make?", 2)
+P("**Yes, in one line.** It is real and running: our scenario “Shivalik N5 – Owner morning digest (09:00)” calls n8n every day at 09:00 and the owner gets the summary on Telegram. "
+  "The course is about low-code / no-code, so using two platforms together is a plus. Do not spend demo time on it; open the Make scenario screen only if asked.")
+P("**If asked “why Make when n8n can schedule?”:** “On purpose: one simple job, zero cost (about 30 of the free plan's 1,000 operations a month), "
+  "and it shows the design is not locked to one vendor: two no-code platforms working on one record.”", italic=True)
+
+# ---------------- 13 ----------------
+H("13. Why each tool, and why not the alternatives")
+T(["Tool (score /5)", "Why we chose it", "Why not the alternatives"], [
+    ["ERPNext (4.60)", "Free, open-source, full manufacturing (recipes, work orders, job cards, timber batches). Priced per site, not per user (Frappe Cloud ₹410–3,600 a month), so 11 artisans cost nothing extra. Every record has a REST API for n8n. Rule fields added without code.",
+     "**Odoo (3.85):** charges per user per month, so 14 users is a cost that grows with headcount; manufacturing is a separate app in the paid plan; the free Community edition lacks hosted support and some features. **Tally (3.05):** great for accounts and GST, no job cards or routing. **SAP Business One (2.90):** too heavy and costly for 14 people."],
+    ["n8n (4.70)", "Our rules need real logic: the date check looks at every material in the recipe, stock, each supplier's lead time and each workstation's load. n8n lets us write code inside a workflow. Self-hosted, so no fee per run.",
+     "Make charges per operation; Zapier is the costliest per task; Power Automate needs a premium licence for web calls."],
+    ["Make.com", "One job: the 09:00 trigger, ≈30 of 1,000 free operations a month. Two no-code platforms on one record, no vendor lock-in, zero cost.", "n8n could do it, but this shows the design is open."],
+    ["Telegram (4.60)", "Free bot API; tap-buttons, Hindi and voice notes on cheap phones; each person sees only their role's menu.", "WhatsApp (3.25): charges per conversation and needs business verification."],
+    ["Power Apps", "Proper Microsoft sign-in for office staff; proves the same rules work on any channel.", "Not in base cost: licences ≈ ₹1,870 per user a month; Telegram does the same free."],
+    ["Gemini", "Answers questions in Hindi or English from live data.", "Read-only and limited by role: it can never change a record; people decide."],
+], [3, 7, 7])
+P("**Odoo in one line:** “Odoo is good, but it charges per user and puts manufacturing in a paid app; ERPNext gives us full manufacturing at one fixed site price, which suits a 14-person firm earning about ₹29 lakh a year of gross margin.”", italic=True)
 
 BOX("Three lines to remember",
     "1. Hypothetical firm, **research-anchored inputs**, simulated baseline, **real working system**, live-measured proof.\n"
